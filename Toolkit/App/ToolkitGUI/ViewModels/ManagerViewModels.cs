@@ -599,7 +599,11 @@ namespace ToolkitGUI.ViewModels
                 if (!string.IsNullOrWhiteSpace(entry.SourceGroup))
                     entryArgs += $" -SourceGroup '{EscapePs(entry.SourceGroup)}'";
 
-                var valueName = string.IsNullOrWhiteSpace(entry.ValueName) ? entry.Name : entry.ValueName;
+                var valueName = !string.IsNullOrWhiteSpace(entry.ValueName)
+                    ? entry.ValueName
+                    : (string.Equals(entry.RowType, "RegistryKey", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(entry.Clsid)
+                        ? entry.Clsid
+                        : entry.Name);
                 if (!string.IsNullOrWhiteSpace(valueName))
                     entryArgs += $" -ValueName '{EscapePs(valueName)}'";
 

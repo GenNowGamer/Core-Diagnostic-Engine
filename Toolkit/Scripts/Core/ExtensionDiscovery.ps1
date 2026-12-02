@@ -785,7 +785,7 @@ function Get-LegacyIeExtensionDiscoveryRows {
                     AnalysisFilePath   = $resolved.ModulePath
                     Source             = $k.Hive
                     RegistryPath       = "$($k.Hive)\$($k.Key)"
-                    ValueName          = ''
+                    ValueName          = $_.PSChildName
                     RegistryKey        = "$($k.Hive)\$($k.Key)"
                     Clsid              = $clsid
                     RiskLevel          = 'Caution'
@@ -819,7 +819,7 @@ function Get-LegacyIeExtensionDiscoveryRows {
                     AnalysisFilePath   = $resolved.ModulePath
                     Source             = $k.Hive
                     RegistryPath       = "$($k.Hive)\$($k.Key)"
-                    ValueName          = ''
+                    ValueName          = $_.PSChildName
                     RegistryKey        = "$($k.Hive)\$($k.Key)"
                     Clsid              = $clsid
                     RiskLevel          = 'Caution'

@@ -1219,42 +1219,42 @@ function Set-RegistrySubKeyEntryState {
 
     switch ($Action) {
         'Enable' {
-            if (-not (Test-Path $disabledSubKey)) {
+            if (-not (Test-Path -LiteralPath $disabledSubKey)) {
                 throw "Disabled subkey not found: $disabledSubKey"
             }
 
-            if (Test-Path $activeSubKey) {
+            if (Test-Path -LiteralPath $activeSubKey) {
                 throw "Active subkey already exists: $activeSubKey"
             }
 
-            Copy-Item -Path $disabledSubKey -Destination $activeSubKey -Recurse -Force -ErrorAction Stop
-            Remove-Item -Path $disabledSubKey -Recurse -Force -ErrorAction Stop
+            Copy-Item -LiteralPath $disabledSubKey -Destination $activeSubKey -Recurse -Force -ErrorAction Stop
+            Remove-Item -LiteralPath $disabledSubKey -Recurse -Force -ErrorAction Stop
         }
         'Disable' {
-            if (-not (Test-Path $activeSubKey)) {
+            if (-not (Test-Path -LiteralPath $activeSubKey)) {
                 throw "Active subkey not found: $activeSubKey"
             }
 
-            if (-not (Test-Path $disabledContainer)) {
+            if (-not (Test-Path -LiteralPath $disabledContainer)) {
                 New-Item -Path $disabledContainer -ItemType Directory -Force -ErrorAction Stop | Out-Null
             }
 
-            if (Test-Path $disabledSubKey) {
+            if (Test-Path -LiteralPath $disabledSubKey) {
                 throw "Disabled subkey already exists: $disabledSubKey"
             }
 
-            Copy-Item -Path $activeSubKey -Destination $disabledSubKey -Recurse -Force -ErrorAction Stop
-            Remove-Item -Path $activeSubKey -Recurse -Force -ErrorAction Stop
+            Copy-Item -LiteralPath $activeSubKey -Destination $disabledSubKey -Recurse -Force -ErrorAction Stop
+            Remove-Item -LiteralPath $activeSubKey -Recurse -Force -ErrorAction Stop
         }
         'Delete' {
             $removed = $false
-            if (Test-Path $activeSubKey) {
-                Remove-Item -Path $activeSubKey -Recurse -Force -ErrorAction Stop
+            if (Test-Path -LiteralPath $activeSubKey) {
+                Remove-Item -LiteralPath $activeSubKey -Recurse -Force -ErrorAction Stop
                 $removed = $true
             }
 
-            if (Test-Path $disabledSubKey) {
-                Remove-Item -Path $disabledSubKey -Recurse -Force -ErrorAction Stop
+            if (Test-Path -LiteralPath $disabledSubKey) {
+                Remove-Item -LiteralPath $disabledSubKey -Recurse -Force -ErrorAction Stop
                 $removed = $true
             }
 
@@ -1456,7 +1456,8 @@ switch ($Action) {
                     Write-Output "Enabled: $ValueName"
                 }
                 'RegistryKey' {
-                    Set-RegistrySubKeyEntryState -RegistryPath $RegistryPath -SubKeyName $EntryName -Action 'Enable'
+                    $subKeyName = if (-not [string]::IsNullOrWhiteSpace($ValueName)) { $ValueName } else { $EntryName }
+                    Set-RegistrySubKeyEntryState -RegistryPath $RegistryPath -SubKeyName $subKeyName -Action 'Enable'
                     Write-Output "Enabled: $EntryName"
                 }
                 'MsixStartupTask' {
@@ -1488,7 +1489,8 @@ switch ($Action) {
                     Write-Output "Disabled: $ValueName"
                 }
                 'RegistryKey' {
-                    Set-RegistrySubKeyEntryState -RegistryPath $RegistryPath -SubKeyName $EntryName -Action 'Disable'
+                    $subKeyName = if (-not [string]::IsNullOrWhiteSpace($ValueName)) { $ValueName } else { $EntryName }
+                    Set-RegistrySubKeyEntryState -RegistryPath $RegistryPath -SubKeyName $subKeyName -Action 'Disable'
                     Write-Output "Disabled: $EntryName"
                 }
                 'MsixStartupTask' {
@@ -1519,7 +1521,8 @@ switch ($Action) {
                     Write-Output "Deleted: $ValueName"
                 }
                 'RegistryKey' {
-                    Set-RegistrySubKeyEntryState -RegistryPath $RegistryPath -SubKeyName $EntryName -Action 'Delete'
+                    $subKeyName = if (-not [string]::IsNullOrWhiteSpace($ValueName)) { $ValueName } else { $EntryName }
+                    Set-RegistrySubKeyEntryState -RegistryPath $RegistryPath -SubKeyName $subKeyName -Action 'Delete'
                     Write-Output "Deleted: $EntryName"
                 }
                 'MsixStartupTask' {

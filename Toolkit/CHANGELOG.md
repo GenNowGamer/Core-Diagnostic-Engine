@@ -14,6 +14,14 @@ The project mirrors the architecture of the proven MRI diagnostic platform while
 
 **Source repository:** [GenNowGamer/Core-Diagnostic-Engine](https://github.com/GenNowGamer/Core-Diagnostic-Engine) (private). Clone is source-only; run `App/Publish-ToolkitGUI.ps1` after clone and acquire large binaries per `Tools/PLACEHOLDER_ACQUISITION.md`.
 
+## Session Update (2026-12-02)
+
+- **Startup Manager Browser Helper Object (`RegistryKey`) Subkey Resolution Fix (`Scripts\Core\ExtensionDiscovery.ps1`, `Scripts\Workflows\StartupManager.ps1`, `App\ToolkitGUI\ViewModels\ManagerViewModels.cs`)** — Fixed `DisableEntry`, `EnableEntry`, and `DeleteEntry` failing with `Active subkey not found` on Browser Helper Objects whose display name differs from their `{CLSID}` registry subkey name:
+  - Updated `Get-LegacyIeExtensionDiscoveryRows` in `Scripts\Core\ExtensionDiscovery.ps1` to populate `ValueName` with `$_.PSChildName` (the raw registry subkey name) for both active and `CDE_Disabled` `RegistryKey` rows instead of `''`.
+  - Updated `EnableEntry`, `DisableEntry`, and `DeleteEntry` in `Scripts\Workflows\StartupManager.ps1` to pass `$ValueName` (falling back to `$EntryName` if blank) as `-SubKeyName` to `Set-RegistrySubKeyEntryState`, and updated `Set-RegistrySubKeyEntryState` to use `-LiteralPath` on `Test-Path`, `Copy-Item`, and `Remove-Item`.
+  - Added a `Clsid` fallback in `App\ToolkitGUI\ViewModels\ManagerViewModels.cs` so `RegistryKey` entries with a blank `ValueName` pass `entry.Clsid` as `-ValueName` before falling back to `entry.Name`.
+  - Verified with PowerShell AST syntax checks on `Scripts\Core\ExtensionDiscovery.ps1` and `Scripts\Workflows\StartupManager.ps1` (0 parse errors) and `dotnet build App\ToolkitGUI\ToolkitGUI.csproj` (`0 Error(s)`).
+
 ## Session Update (2026-11-25)
 
 - **Title Bar CDE Logo Sizing & Clarity (`App\ToolkitGUI\MainWindow.xaml`, `App\ToolkitGUI\App.xaml`)** — Enlarged the top-left CDE logo in the 44px navy title bar so the hexagon emblem and "CDE" lettering are clearly legible while fitting cleanly inside the ribbon:
