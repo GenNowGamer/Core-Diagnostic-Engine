@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Windows.Controls;
 using ToolkitGUI.Models;
 using ToolkitGUI.Services;
@@ -15,6 +15,7 @@ namespace ToolkitGUI.Views
             InitializeComponent();
             _vm = new ProcessAnalyzerViewModel();
             DataContext = _vm;
+            AssistantDrawer.BindContext(_vm);
             Loaded += OnLoaded;
             Unloaded += (_, _) => _vm.StopAutoRefresh();
         }
@@ -45,6 +46,16 @@ namespace ToolkitGUI.Views
         {
             if (e.NewValue is ProcessTreeNode node)
                 _vm.SelectedProcess = node.Entry;
+        }
+
+        private void AskAssistant_Click(object sender, RoutedEventArgs e)
+        {
+            AssistantDrawer.Toggle();
+        }
+
+        private void AssistantSelectCheckBox_Click(object sender, RoutedEventArgs e)
+        {
+            _vm.NotifyAssistantContextChanged();
         }
     }
 }

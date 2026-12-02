@@ -57,8 +57,17 @@ namespace ToolkitGUI.Services
 
         private static void ApplyBounds(Window window, double maxWidth, double maxHeight)
         {
-            window.MaxWidth = maxWidth;
-            window.MaxHeight = maxHeight;
+            // Only lock MaxWidth/MaxHeight on non-resizable dialogs; resizable windows must stay free to maximize.
+            if (window.ResizeMode is ResizeMode.NoResize or ResizeMode.CanMinimize)
+            {
+                window.MaxWidth = maxWidth;
+                window.MaxHeight = maxHeight;
+            }
+            else
+            {
+                window.MaxWidth = double.PositiveInfinity;
+                window.MaxHeight = double.PositiveInfinity;
+            }
 
             if (window.MinWidth > maxWidth)
                 window.MinWidth = Math.Max(AbsoluteMinWidth, maxWidth * 0.9);

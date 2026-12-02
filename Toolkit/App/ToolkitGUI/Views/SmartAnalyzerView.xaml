@@ -42,6 +42,9 @@
                         <TextBlock Text="{Binding OverallHealth}" FontSize="12" FontWeight="Bold"
                                    Foreground="White"/>
                     </Border>
+                    <Button x:Name="AskAssistantButton" Content="💬  Ask Assistant"
+                            Style="{StaticResource ActionButtonStyle}"
+                            Click="AskAssistant_Click" Padding="14,9" Margin="0,0,8,6"/>
                     <Button Content="↻  Scan" Style="{StaticResource ActionButtonStyle}"
                             Command="{Binding ScanCommand}" Padding="18,9" Margin="0,0,8,6"/>
                     <Button Content="🗄  Storage Recovery" Style="{StaticResource ActionButtonStyle}"
@@ -82,8 +85,15 @@
             </Grid>
         </Border>
 
+        <!-- Attribute Grid + Collapsible Assistant Drawer -->
+        <Grid Grid.Row="2">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
         <!-- Attribute Grid -->
-        <DataGrid x:Name="AttrGrid" Grid.Row="2"
+        <DataGrid x:Name="AttrGrid" Grid.Column="0"
                   ItemsSource="{Binding SelectedDrive.Attributes}"
                   AutoGenerateColumns="False"
                   IsReadOnly="True"
@@ -106,6 +116,16 @@
                 </Style>
             </DataGrid.ColumnHeaderStyle>
             <DataGrid.Columns>
+                <DataGridTemplateColumn Header="✓" Width="36" MinWidth="36" CanUserResize="False">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <CheckBox IsChecked="{Binding IsAssistantSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                      Click="AssistantSelectCheckBox_Click"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center"
+                                      ToolTip="Select row to send to Ask Assistant"/>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
                 <DataGridTextColumn Header="ID"        Binding="{Binding IdDisplay}"        Width="50"/>
                 <DataGridTextColumn Header="ATTRIBUTE" Binding="{Binding Name}"             Width="*"/>
                 <DataGridTextColumn Header="CURRENT"   Binding="{Binding CurrentDisplay}"   Width="80"/>
@@ -125,7 +145,7 @@
         </DataGrid>
 
         <!-- Empty / unsupported note -->
-        <TextBlock Grid.Row="2" HorizontalAlignment="Center" VerticalAlignment="Center"
+        <TextBlock Grid.Column="0" HorizontalAlignment="Center" VerticalAlignment="Center"
                    FontSize="14" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"
                    MaxWidth="520" TextAlignment="Center"
                    Text="{Binding SelectedDrive.Note}">
@@ -142,7 +162,7 @@
         </TextBlock>
 
         <!-- Loading overlay -->
-        <Border Grid.Row="2" Background="{DynamicResource LoadingOverlayBrush}"
+        <Border Grid.Column="0" Background="{DynamicResource LoadingOverlayBrush}"
                 Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}">
             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                 <TextBlock Text="Reading S.M.A.R.T. data..." FontSize="16" FontWeight="SemiBold"
@@ -151,5 +171,11 @@
                              Foreground="{DynamicResource AccentBlueBrush}" BorderThickness="0"/>
             </StackPanel>
         </Border>
+
+        <controls:AssistantDrawerControl x:Name="AssistantDrawer"
+                                         Grid.Column="1"
+                                         Width="380"
+                                         Visibility="Collapsed"/>
+        </Grid>
     </Grid>
 </UserControl>

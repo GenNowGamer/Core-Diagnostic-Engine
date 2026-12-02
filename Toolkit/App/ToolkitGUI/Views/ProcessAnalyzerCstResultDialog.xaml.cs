@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -8,11 +9,12 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Win32;
+using ToolkitGUI.Models.Assistant;
 using ToolkitGUI.Services;
 
 namespace ToolkitGUI.Views
 {
-    public partial class ProcessAnalyzerCstResultDialog : Window
+    public partial class ProcessAnalyzerCstResultDialog : Window, IAssistantContextProvider
     {
         private ProcessAnalyzerCstScanPresentation? _presentation;
         private CancellationTokenSource? _scanCts;
@@ -33,6 +35,7 @@ namespace ToolkitGUI.Views
         {
             InitializeComponent();
             WindowSizingHelper.EnableAdaptiveDialog(this);
+            AssistantDrawer.BindContext(this);
             _presentation = presentation;
             _scanCompleted = true;
             _showMalwareCleanupButton = false;
@@ -51,6 +54,7 @@ namespace ToolkitGUI.Views
         {
             InitializeComponent();
             WindowSizingHelper.EnableAdaptiveDialog(this);
+            AssistantDrawer.BindContext(this);
             _isStartupEntryScan = isStartupEntryScan;
             _showMalwareCleanupButton = showMalwareCleanupButton;
             _scanKind = scanKind;
@@ -551,8 +555,92 @@ namespace ToolkitGUI.Views
 
         private void FindingsGrid_CellEditEnding(object sender, DataGridCellEditEndingEventArgs e)
         {
-            Dispatcher.BeginInvoke(new Action(RefreshSelectionSummary));
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                RefreshSelectionSummary();
+                ContextChanged?.Invoke(this, EventArgs.Empty);
+            }));
         }
+
+        private void AskAssistant_Click(object sender, RoutedEventArgs e) => AssistantDrawer.Toggle();
+
+        private void AssistantSelectCheckBox_Click(object sender, RoutedEventArgs e)
+            => ContextChanged?.Invoke(this, EventArgs.Empty);
+
+        // ─── Built-in Assistant Context ──────────────────────────────────────────
+
+        public string ToolId => "CstScan";
+        public string ToolDisplayName => "CST Scan Results";
+
+        public IReadOnlyList<string> QuickPrompts { get; } = new[]
+        {
+            "Are checked findings false positives?",
+            "Explain checked findings",
+            "Should I Quarantine or Remove?",
+            "What does Suppressed audit findings mean?"
+        };
+
+        public event EventHandler? ContextChanged;
+
+        public IReadOnlyList<AssistantContextItem> GetCheckedItems()
+        {
+            if (_presentation == null)
+                return Array.Empty<AssistantContextItem>();
+
+            var checkedFindings = _presentation.Findings
+                .Where(f => f.IsSelected)
+                .Select(ToAssistantContextItem);
+            var checkedSuppressed = _presentation.SuppressedFindings
+                .Where(f => f.IsAssistantSelected)
+                .Select(ToAssistantContextItem);
+
+            return checkedFindings.Concat(checkedSuppressed).ToList();
+        }
+
+        public IReadOnlyList<AssistantContextItem> GetAllItems()
+        {
+            if (_presentation == null)
+                return Array.Empty<AssistantContextItem>();
+
+            return _presentation.Findings
+                .Concat(_presentation.SuppressedFindings)
+                .Select(ToAssistantContextItem)
+                .ToList();
+        }
+
+        public IReadOnlyList<AssistantContextItem> FindItemsByName(string query)
+        {
+            if (_presentation == null || string.IsNullOrWhiteSpace(query))
+                return Array.Empty<AssistantContextItem>();
+
+            return _presentation.Findings
+                .Concat(_presentation.SuppressedFindings)
+                .Where(f => (!string.IsNullOrWhiteSpace(f.Name) && query.Contains(f.Name, StringComparison.OrdinalIgnoreCase))
+                         || (!string.IsNullOrWhiteSpace(f.Location) && query.Contains(f.Location, StringComparison.OrdinalIgnoreCase)))
+                .Select(ToAssistantContextItem)
+                .ToList();
+        }
+
+        private AssistantContextItem ToAssistantContextItem(ProcessAnalyzerCstFindingRow f) => new()
+        {
+            ToolId = ToolId,
+            ItemType = "CstFinding",
+            Title = f.Name,
+            Subtitle = f.Location,
+            SourceObject = f,
+            Metadata = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["Name"] = f.Name,
+                ["Severity"] = f.Severity,
+                ["Type"] = f.Type,
+                ["Detector"] = f.Detector,
+                ["Warning"] = f.WarningBadge,
+                ["Confidence"] = f.ConfidenceDisplay,
+                ["Location"] = f.Location,
+                ["Evidence"] = f.Evidence,
+                ["IsSuppressed"] = f.IsSuppressed ? "True" : "False"
+            }
+        };
 
         private void FindingsGrid_Loaded(object sender, RoutedEventArgs e)
         {
@@ -582,6 +670,15 @@ namespace ToolkitGUI.Views
         {
             ConstrainDataGridToHost(SuppressedGrid, SuppressedGridHost);
             EnsureDataGridHorizontalScroll(SuppressedGrid);
+        }
+
+        private void SuppressedExpander_Expanded(object sender, RoutedEventArgs e)
+        {
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                ConstrainDataGridToHost(SuppressedGrid, SuppressedGridHost);
+                EnsureDataGridHorizontalScroll(SuppressedGrid);
+            }), System.Windows.Threading.DispatcherPriority.Loaded);
         }
 
         /// <summary>

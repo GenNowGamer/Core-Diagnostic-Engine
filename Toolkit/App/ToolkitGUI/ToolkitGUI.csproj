@@ -38,6 +38,14 @@
     <TrimmerRootDescriptor Include="ILLink.Descriptors.xml" />
   </ItemGroup>
   <ItemGroup>
+    <Content Include="Data\Assistant\startup_rules.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Data\Assistant\cde_kb.json" Condition="Exists('Data\Assistant\cde_kb.json')">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\CdeRecovery.Core\CdeRecovery.Core.csproj" />
   </ItemGroup>
   <ItemGroup>

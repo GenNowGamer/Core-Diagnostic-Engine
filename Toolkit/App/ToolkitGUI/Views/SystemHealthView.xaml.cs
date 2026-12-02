@@ -1,3 +1,5 @@
+using System.Windows;
+using ToolkitGUI.Models.Assistant;
 using ToolkitGUI.Services;
 using ToolkitGUI.ViewModels;
 
@@ -11,8 +13,11 @@ namespace ToolkitGUI.Views
             Loaded += OnLoaded;
         }
 
-        private void OnLoaded(object sender, System.Windows.RoutedEventArgs e)
+        private void OnLoaded(object sender, RoutedEventArgs e)
         {
+            if (DataContext is IAssistantContextProvider provider)
+                AssistantDrawer.BindContext(provider);
+
             ApplyPendingNavigationContext();
         }
 
@@ -22,5 +27,7 @@ namespace ToolkitGUI.Views
             if (DataContext is SystemHealthViewModel vm)
                 vm.ApplyNavigationContext(context);
         }
+
+        private void AskAssistant_Click(object sender, RoutedEventArgs e) => AssistantDrawer.Toggle();
     }
 }

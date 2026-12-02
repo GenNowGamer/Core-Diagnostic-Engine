@@ -6,6 +6,7 @@ namespace ToolkitGUI.Models
     public class StartupEntry : INotifyPropertyChanged
     {
         private bool _isEnabled;
+        private bool _isAssistantSelected;
 
         public string Name        { get; set; } = string.Empty;
         public string Publisher   { get; set; } = string.Empty;
@@ -51,6 +52,12 @@ namespace ToolkitGUI.Models
             set { _isEnabled = value; OnPropertyChanged(); }
         }
 
+        public bool IsAssistantSelected
+        {
+            get => _isAssistantSelected;
+            set { _isAssistantSelected = value; OnPropertyChanged(); }
+        }
+
         public event PropertyChangedEventHandler? PropertyChanged;
         protected void OnPropertyChanged([CallerMemberName] string? n = null)
             => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(n));
@@ -60,6 +67,7 @@ namespace ToolkitGUI.Models
     {
         private string _status      = string.Empty;
         private string _startupType = string.Empty;
+        private bool   _isAssistantSelected;
 
         public string ServiceName  { get; set; } = string.Empty;
         public string DisplayName  { get; set; } = string.Empty;
@@ -94,6 +102,12 @@ namespace ToolkitGUI.Models
         public string AnalysisLevel      { get; set; } = string.Empty;
         public string AnalysisDetail     { get; set; } = string.Empty;
         public bool   HasAnalysisWarning { get; set; }
+
+        public bool IsAssistantSelected
+        {
+            get => _isAssistantSelected;
+            set { _isAssistantSelected = value; OnPropertyChanged(); }
+        }
 
         public event PropertyChangedEventHandler? PropertyChanged;
         protected void OnPropertyChanged([CallerMemberName] string? n = null)

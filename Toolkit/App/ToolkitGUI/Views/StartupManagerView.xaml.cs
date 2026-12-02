@@ -20,6 +20,7 @@ namespace ToolkitGUI.Views
             InitializeComponent();
             _vm = new StartupManagerViewModel();
             DataContext = _vm;
+            AssistantDrawer.BindContext(_vm);
             Loaded += async (_, _) =>
             {
                 ApplyNavigationContext();
@@ -294,6 +295,16 @@ namespace ToolkitGUI.Views
 
             if (_vm.SetStartTypeCommand.CanExecute(svc))
                 _vm.SetStartTypeCommand.Execute(svc);
+        }
+
+        private void AskAssistant_Click(object sender, RoutedEventArgs e)
+        {
+            AssistantDrawer.Toggle();
+        }
+
+        private void AssistantSelectCheckBox_Click(object sender, RoutedEventArgs e)
+        {
+            _vm.NotifyAssistantContextChanged();
         }
     }
 }

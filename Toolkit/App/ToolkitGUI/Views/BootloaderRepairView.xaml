@@ -12,6 +12,11 @@
         <vm:DiskBootRepairViewModel/>
     </views:WorkflowViewBase.DataContext>
     <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+    <Grid Grid.Column="0">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
@@ -42,6 +47,9 @@
                     </TextBlock>
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="AskAssistantButton" Content="💬  Ask Assistant"
+                            Style="{StaticResource ActionButtonStyle}"
+                            Click="AskAssistant_Click" Padding="14,8" Margin="0,0,8,0"/>
                     <Button Content="Cancel" Command="{Binding CancelCommand}"
                             Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}"
                             Padding="12,8" Margin="0,0,8,0"/>
@@ -170,5 +178,10 @@
                 </ScrollViewer>
             </Border>
         </Grid>
+    </Grid>
+    <ctrl:AssistantDrawerControl x:Name="AssistantDrawer"
+                                 Grid.Column="1"
+                                 Width="380"
+                                 Visibility="Collapsed"/>
     </Grid>
 </views:WorkflowViewBase>

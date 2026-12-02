@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:ToolkitGUI.ViewModels"
              xmlns:views="clr-namespace:ToolkitGUI.Views"
+             xmlns:controls="clr-namespace:ToolkitGUI.Controls"
              Background="{DynamicResource BackgroundDarkBrush}">
     <views:WorkflowViewBase.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis"/>
@@ -11,6 +12,11 @@
         <vm:HijackRepairViewModel/>
     </views:WorkflowViewBase.DataContext>
     <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+    <Grid Grid.Column="0">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
@@ -18,12 +24,22 @@
 
         <Border Grid.Row="0" Background="{DynamicResource BackgroundMidBrush}"
                 BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="24,16">
-            <StackPanel>
-                <TextBlock Text="🔒  Hijack &amp; Scam Repair" FontSize="22" FontWeight="Bold"/>
-                <TextBlock Text="Scan for hijacked browser, network, startup, and security settings. Select repairable items, review details below, or open Quick Repairs for bulk actions."
-                           FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,0"
-                           TextWrapping="Wrap"/>
-            </StackPanel>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0">
+                    <TextBlock Text="🔒  Hijack &amp; Scam Repair" FontSize="22" FontWeight="Bold"/>
+                    <TextBlock Text="Scan for hijacked browser, network, startup, and security settings. Select repairable items, review details below, or open Quick Repairs for bulk actions."
+                               FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,0"
+                               TextWrapping="Wrap"/>
+                </StackPanel>
+                <Button x:Name="AskAssistantButton" Grid.Column="1" Content="💬  Ask Assistant"
+                        Style="{StaticResource ActionButtonStyle}"
+                        VerticalAlignment="Center" Margin="12,0,0,0"
+                        Click="AskAssistant_Click" Padding="14,8"/>
+            </Grid>
         </Border>
 
         <Grid Grid.Row="1">
@@ -358,5 +374,10 @@
                 </Border>
             </Expander>
         </Grid>
+    </Grid>
+    <controls:AssistantDrawerControl x:Name="AssistantDrawer"
+                                     Grid.Column="1"
+                                     Width="380"
+                                     Visibility="Collapsed"/>
     </Grid>
 </views:WorkflowViewBase>

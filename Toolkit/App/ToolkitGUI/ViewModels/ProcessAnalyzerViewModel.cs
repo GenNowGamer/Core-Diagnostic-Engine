@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
@@ -12,6 +13,7 @@ using System.Windows;
 using System.Windows.Input;
 using Newtonsoft.Json;
 using ToolkitGUI.Models;
+using ToolkitGUI.Models.Assistant;
 using ToolkitGUI.Services;
 
 namespace ToolkitGUI.ViewModels
@@ -30,7 +32,7 @@ namespace ToolkitGUI.ViewModels
         NewSinceInvestigation
     }
 
-    public class ProcessAnalyzerViewModel : INotifyPropertyChanged
+    public class ProcessAnalyzerViewModel : INotifyPropertyChanged, IAssistantContextProvider
     {
         private const int NormalRefreshMs = 10000;
         private const int InvestigationRefreshMs = 3000;
@@ -1144,5 +1146,99 @@ namespace ToolkitGUI.ViewModels
         public event PropertyChangedEventHandler? PropertyChanged;
         protected void OnPropertyChanged([CallerMemberName] string? n = null)
             => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(n));
+
+        // ─── Built-in Assistant Context ──────────────────────────────────────────
+
+        public string ToolId => "ProcessAnalyzer";
+        public string ToolDisplayName => "Process Analyzer";
+
+        public IReadOnlyList<string> QuickPrompts { get; } = new[]
+        {
+            "Are checked processes safe to terminate?",
+            "Explain checked processes",
+            "How does Process Analyzer work?",
+            "What does Investigation Mode do?"
+        };
+
+        public event EventHandler? ContextChanged;
+
+        public void NotifyAssistantContextChanged() => ContextChanged?.Invoke(this, EventArgs.Empty);
+
+        public IReadOnlyList<AssistantContextItem> GetCheckedItems()
+        {
+            return FilteredProcesses
+                .Where(p => p.IsAssistantSelected)
+                .Select(ToAssistantContextItem)
+                .ToList();
+        }
+
+        public IReadOnlyList<AssistantContextItem> GetAllItems()
+        {
+            return FilteredProcesses
+                .Select(ToAssistantContextItem)
+                .ToList();
+        }
+
+        public IReadOnlyList<AssistantContextItem> FindItemsByName(string query)
+        {
+            if (string.IsNullOrWhiteSpace(query))
+                return Array.Empty<AssistantContextItem>();
+
+            return Processes
+                .Where(p => !string.IsNullOrWhiteSpace(p.Name)
+                         && query.Contains(p.Name, StringComparison.OrdinalIgnoreCase))
+                .Select(ToAssistantContextItem)
+                .ToList();
+        }
+
+        private AssistantContextItem ToAssistantContextItem(ProcessEntry p)
+        {
+            var parent = p.ParentPid > 0
+                ? Processes.FirstOrDefault(x => x.Pid == p.ParentPid)
+                : null;
+            var parentDisplay = parent != null
+                ? $"{parent.Name} (PID {parent.Pid})"
+                : (p.ParentPid > 0 ? $"PID {p.ParentPid}" : string.Empty);
+
+            var fileDescription = string.Empty;
+            var productName = string.Empty;
+            if (!string.IsNullOrWhiteSpace(p.FilePath) && File.Exists(p.FilePath))
+            {
+                try
+                {
+                    var info = FileVersionInfo.GetVersionInfo(p.FilePath);
+                    fileDescription = info.FileDescription?.Trim() ?? string.Empty;
+                    productName = info.ProductName?.Trim() ?? string.Empty;
+                }
+                catch
+                {
+                    // Ignore inaccessible or protected binaries.
+                }
+            }
+
+            return new AssistantContextItem
+            {
+                ToolId = ToolId,
+                ItemType = "Process",
+                Title = $"{p.Name} (PID {p.Pid})",
+                Subtitle = p.FilePath,
+                SourceObject = p,
+                Metadata = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["Name"] = p.Name,
+                    ["Path"] = p.FilePath,
+                    ["Publisher"] = p.Company,
+                    ["Signed"] = p.SignedDisplay,
+                    ["RiskBand"] = p.RiskBand,
+                    ["Cpu"] = p.CpuDisplay,
+                    ["Memory"] = p.RamDisplay,
+                    ["CommandLine"] = p.CommandLine,
+                    ["ParentName"] = parentDisplay,
+                    ["Description"] = fileDescription,
+                    ["Product"] = productName,
+                    ["InStartup"] = p.InStartup ? "True" : "False"
+                }
+            };
+        }
     }
 }

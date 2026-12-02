@@ -1,0 +1,188 @@
+[
+  {
+    "id": "win-securityhealth",
+    "patterns": ["securityhealth", "securityhealthsystray", "windows security notification"],
+    "verdict": "Essential",
+    "summary": "Windows Security notification and health tray icon. Monitors Windows Defender, SmartScreen, and firewall status.",
+    "recommendation": "Keep enabled so security alerts and Defender status remain visible."
+  },
+  {
+    "id": "win-ctfmon",
+    "patterns": ["ctfmon", "ctfmon.exe"],
+    "verdict": "Essential",
+    "summary": "Windows Text Services Framework loader responsible for language bar, IME, touch keyboard, and modern UWP text input.",
+    "impactIfDisabled": "Yes — disabling ctfmon can break typing in Windows Search, Settings, and UWP apps.",
+    "recommendation": "Do not disable or delete; disabling breaks text input in Windows Settings, Search, and UWP apps."
+  },
+  {
+    "id": "win-windefend",
+    "patterns": ["windefend", "msmpeng", "defender"],
+    "verdict": "Essential",
+    "summary": "Microsoft Defender Antivirus core real-time protection service.",
+    "recommendation": "Keep enabled unless a verified third-party antivirus is intentionally managing protection."
+  },
+  {
+    "id": "win-eventlog",
+    "patterns": ["eventlog", "windows event log"],
+    "verdict": "Essential",
+    "summary": "Windows Event Log service that records system, security, and application diagnostics.",
+    "recommendation": "Keep enabled; required for troubleshooting and Windows diagnostics."
+  },
+  {
+    "id": "win-rpcss",
+    "patterns": ["rpcss", "remote procedure call"],
+    "verdict": "Essential",
+    "summary": "Core Windows Remote Procedure Call (RPC) service required by almost every Windows subsystem.",
+    "recommendation": "Never disable; Windows will fail to boot or function properly."
+  },
+  {
+    "id": "win-dhcp-dnscache",
+    "patterns": ["dhcp", "dnscache", "dhcp client", "dns client"],
+    "verdict": "Essential",
+    "summary": "Core Windows networking service for IP address assignment and DNS resolution.",
+    "recommendation": "Keep enabled on any networked system."
+  },
+  {
+    "id": "win-plugplay",
+    "patterns": ["plugplay", "plug and play"],
+    "verdict": "Essential",
+    "summary": "Core Windows hardware detection and driver loading service.",
+    "recommendation": "Keep enabled; disabling prevents hardware and USB devices from initializing."
+  },
+  {
+    "id": "win-wlansvc",
+    "patterns": ["wlansvc", "wlan autoconfig"],
+    "verdict": "Essential",
+    "summary": "Windows Wireless LAN AutoConfig service that manages Wi-Fi adapters and connections.",
+    "recommendation": "Keep enabled on laptops or desktops using Wi-Fi."
+  },
+  {
+    "id": "win-audiosrv",
+    "patterns": ["audiosrv", "audioendpointbuilder", "windows audio"],
+    "verdict": "Essential",
+    "summary": "Core Windows Audio service managing sound output and input devices.",
+    "recommendation": "Keep enabled unless audio is intentionally disabled on a headless server."
+  },
+  {
+    "id": "keep-realtek-audio",
+    "patterns": ["rtkauduservice", "ravcpl64", "realtek hd audio", "realtek audio"],
+    "verdict": "KeepRecommended",
+    "summary": "Realtek audio driver helper/control panel for headphone jack detection and audio enhancements.",
+    "recommendation": "Keep recommended to avoid audio jack detection issues, though safe to disable if troubleshooting audio."
+  },
+  {
+    "id": "keep-gpu-panel",
+    "patterns": ["igfx", "nvcontainer", "nvbackend", "nvidia", "amdrsserv", "radeonsoftware"],
+    "verdict": "KeepRecommended",
+    "summary": "Graphics driver helper or control panel service for display scaling, profiles, and driver updates.",
+    "recommendation": "Keep recommended for normal desktop use; can be temporarily disabled if troubleshooting display issues."
+  },
+  {
+    "id": "keep-touchpad",
+    "patterns": ["syntpenh", "synaptics", "etdctrl", "elan"],
+    "verdict": "KeepRecommended",
+    "summary": "Laptop touchpad driver helper enabling multi-finger gestures, palm rejection, and scrolling.",
+    "recommendation": "Keep recommended on laptops so touchpad gestures continue to work."
+  },
+  {
+    "id": "safe-onedrive",
+    "patterns": ["onedrive", "onedrivesetup"],
+    "verdict": "SafeToDisable",
+    "summary": "Microsoft OneDrive cloud sync client auto-start.",
+    "recommendation": "Safe to disable if the user does not use OneDrive sync; can still be launched manually anytime."
+  },
+  {
+    "id": "safe-teams",
+    "patterns": ["com.squirrel.teams", "msteams", "microsoft teams", "teams.exe"],
+    "verdict": "SafeToDisable",
+    "summary": "Microsoft Teams background auto-launcher.",
+    "recommendation": "Safe to disable; Teams will still open normally when launched from the Start menu."
+  },
+  {
+    "id": "safe-edge-autolaunch",
+    "patterns": ["microsoftedgeautolaunch", "msedge", "edgeupdate"],
+    "verdict": "SafeToDisable",
+    "summary": "Microsoft Edge pre-launch / background updater entry.",
+    "recommendation": "Safe to disable to reduce background RAM and boot time; Edge still works normally when opened."
+  },
+  {
+    "id": "safe-adobe",
+    "patterns": ["adobegcinvoker", "adobearm", "creative cloud", "acrotray", "adobeupdater", "ccxprocess"],
+    "verdict": "SafeToDisable",
+    "summary": "Adobe background updater, genuine software check, or Creative Cloud launcher.",
+    "recommendation": "Safe to disable if not needed at boot; Adobe apps still run when launched manually."
+  },
+  {
+    "id": "safe-googleupdate",
+    "patterns": ["googleupdate", "gupdate", "chrome"],
+    "verdict": "SafeToDisable",
+    "summary": "Google Update / Chrome background updater.",
+    "recommendation": "Safe to disable for boot optimization; Chrome will check for updates when opened."
+  },
+  {
+    "id": "safe-spotify",
+    "patterns": ["spotify"],
+    "verdict": "SafeToDisable",
+    "summary": "Spotify desktop client auto-start.",
+    "recommendation": "Safe to disable; Spotify can be launched manually whenever needed."
+  },
+  {
+    "id": "safe-steam",
+    "patterns": ["steam", "steamclient"],
+    "verdict": "SafeToDisable",
+    "summary": "Steam gaming client auto-start.",
+    "recommendation": "Safe to disable; saves significant RAM/CPU at boot without affecting installed games."
+  },
+  {
+    "id": "safe-discord",
+    "patterns": ["discord", "update.exe --processstart discord"],
+    "verdict": "SafeToDisable",
+    "summary": "Discord chat client auto-start.",
+    "recommendation": "Safe to disable; Discord launches normally from its shortcut."
+  },
+  {
+    "id": "safe-itunes",
+    "patterns": ["ituneshelper", "applemobiledeviceservice"],
+    "verdict": "SafeToDisable",
+    "summary": "Apple iTunes helper for automatic iOS device detection.",
+    "recommendation": "Safe to disable if the user does not sync iPhones/iPads via iTunes."
+  },
+  {
+    "id": "safe-skype-zoom",
+    "patterns": ["skype", "zoom", "zoom.exe"],
+    "verdict": "SafeToDisable",
+    "summary": "Video conferencing client auto-start.",
+    "recommendation": "Safe to disable unless the user expects incoming calls immediately upon signing in."
+  },
+  {
+    "id": "safe-ccleaner",
+    "patterns": ["ccleaner", "ccleaner64"],
+    "verdict": "SafeToDisable",
+    "summary": "CCleaner background monitoring / smart cleaning agent.",
+    "recommendation": "Safe to disable (or uninstall if unwanted); not required for Windows operation."
+  },
+  {
+    "id": "safe-hp-scantopc",
+    "patterns": ["scantopcactivationapp", "scantopc", "hpscan"],
+    "verdict": "SafeToDisable",
+    "summary": "HP Scan-to-PC background listener for initiating scans from the printer's front-panel button.",
+    "impactIfDisabled": "No — printing will continue to work normally via the Windows Print Spooler. Only pressing 'Scan to Computer' on the printer's physical panel won't auto-launch until the HP software is opened manually.",
+    "recommendation": "Safe to disable if the user prints normally or scans from the PC app instead of the printer's front panel."
+  },
+  {
+    "id": "safe-printer-tray",
+    "patterns": ["hp envy", "hp officejet", "hp laserjet", "hp deskjet", "epson status", "canon ij", "brother status", "printer status"],
+    "verdict": "SafeToDisable",
+    "summary": "Printer vendor status/ink-level tray monitor.",
+    "impactIfDisabled": "No — printing is handled by the Windows Print Spooler and printer driver, not this startup entry. Disabling only stops background ink/status popups.",
+    "recommendation": "Safe to disable; printing will still work normally."
+  },
+  {
+    "id": "safe-oem-tray",
+    "patterns": ["hp support assistant", "hpsa", "hp jumpstarts", "dell supportassist", "dell update", "lenovo vantage", "armoury crate", "asusupdate"],
+    "verdict": "SafeToDisable",
+    "summary": "OEM utility or update/telemetry tray helper.",
+    "impactIfDisabled": "No — Windows and core hardware continue working normally; only OEM update notifications or vendor tray utilities stop auto-starting.",
+    "recommendation": "Usually safe to disable to reduce boot clutter; keep only if the user relies on OEM hotkey/fan controls."
+  }
+]

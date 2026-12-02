@@ -110,8 +110,10 @@ namespace ToolkitGUI.Models
             => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(n));
     }
 
-    public class InstalledProgram
+    public class InstalledProgram : INotifyPropertyChanged
     {
+        private bool _isAssistantSelected;
+
         public string Name                   { get; set; } = string.Empty;
         public string Publisher              { get; set; } = string.Empty;
         public string Version                { get; set; } = string.Empty;
@@ -134,6 +136,16 @@ namespace ToolkitGUI.Models
             !string.IsNullOrWhiteSpace(QuietUninstallStr) ||
             !string.IsNullOrWhiteSpace(UninstallStr) ||
             !string.IsNullOrWhiteSpace(ProductCode);
+
+        public bool IsAssistantSelected
+        {
+            get => _isAssistantSelected;
+            set { _isAssistantSelected = value; OnPropertyChanged(); }
+        }
+
+        public event PropertyChangedEventHandler? PropertyChanged;
+        protected void OnPropertyChanged([CallerMemberName] string? n = null)
+            => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(n));
     }
 
     public class UninstallLeftoverFolder

@@ -3467,36 +3467,41 @@ function Get-CstEnumerateCandidateFilePaths {
         return
     }
 
-    $enumerator = $null
-    try {
-        $enumOptions = [System.IO.EnumerationOptions]::new()
-        $enumOptions.IgnoreInaccessible = $true
-        $enumOptions.RecurseSubdirectories = $true
-        $enumOptions.ReturnSpecialDirectories = $false
-        $enumerator = [System.IO.Directory]::EnumerateFiles($root, '*', $enumOptions)
-    } catch {
+    $dirStack = New-Object 'System.Collections.Generic.Stack[string]'
+    $dirStack.Push($root)
+
+    while ($dirStack.Count -gt 0) {
+        $currentDir = $dirStack.Pop()
+
         try {
-            $enumerator = [System.IO.Directory]::EnumerateFiles($root, '*', [System.IO.SearchOption]::AllDirectories)
-        } catch {
-            return
-        }
-    }
-
-    if ($null -eq $enumerator) { return }
-
-    try {
-        foreach ($fullPath in $enumerator) {
-            try {
-                $ext = [System.IO.Path]::GetExtension($fullPath)
-                if ($Extensions.Contains($ext)) {
-                    Write-Output $fullPath
+            foreach ($fullPath in [System.IO.Directory]::EnumerateFiles($currentDir, '*')) {
+                try {
+                    $ext = [System.IO.Path]::GetExtension($fullPath)
+                    if ($Extensions.Contains($ext)) {
+                        Write-Output $fullPath
+                    }
+                } catch {
+                    continue
                 }
-            } catch {
-                continue
             }
+        } catch {
+            # Skip directories with denied access or transient errors.
         }
-    } catch {
-        return
+
+        try {
+            foreach ($subDir in [System.IO.Directory]::EnumerateDirectories($currentDir, '*')) {
+                try {
+                    $attrs = [System.IO.File]::GetAttributes($subDir)
+                    if (($attrs -band [System.IO.FileAttributes]::ReparsePoint) -eq 0) {
+                        $dirStack.Push($subDir)
+                    }
+                } catch {
+                    continue
+                }
+            }
+        } catch {
+            # Skip inaccessible subdirectories.
+        }
     }
 }
 

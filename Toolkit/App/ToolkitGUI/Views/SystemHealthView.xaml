@@ -16,6 +16,11 @@
     </views:WorkflowViewBase.DataContext>
 
     <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+    <Grid Grid.Column="0">
         <!-- Picker -->
         <Grid Visibility="{Binding IsPickerVisible, Converter={StaticResource BoolToVis}}">
             <Grid.RowDefinitions>
@@ -32,9 +37,12 @@
                         <TextBlock Text="Select diagnostic checks to run. Use presets or pick individual items."
                                    FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,0"/>
                     </StackPanel>
-                    <Button Content="Run Health Check" Style="{StaticResource ActionButtonStyle}"
-                            HorizontalAlignment="Right" VerticalAlignment="Center"
-                            Command="{Binding RunHealthCheckCommand}" Padding="20,10"/>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <Button Content="💬  Ask Assistant" Style="{StaticResource ActionButtonStyle}"
+                                Click="AskAssistant_Click" Padding="14,10" Margin="0,0,8,0"/>
+                        <Button Content="Run Health Check" Style="{StaticResource ActionButtonStyle}"
+                                Command="{Binding RunHealthCheckCommand}" Padding="20,10"/>
+                    </StackPanel>
                 </Grid>
             </Border>
 
@@ -151,6 +159,8 @@
                         </StackPanel>
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <Button Content="💬  Ask Assistant" Click="AskAssistant_Click"
+                                Margin="0,0,8,0" Padding="12,8" Style="{StaticResource ActionButtonStyle}" FontSize="12"/>
                         <Button Content="Open Report" Command="{Binding OpenReportCommand}"
                                 IsEnabled="{Binding CanOpenPdfReport}"
                                 Margin="0,0,8,0" Padding="12,8" Style="{StaticResource ActionButtonStyle}" FontSize="12"/>
@@ -492,5 +502,10 @@
                 </Border>
             </Grid>
         </Grid>
+    </Grid>
+    <controls:AssistantDrawerControl x:Name="AssistantDrawer"
+                                     Grid.Column="1"
+                                     Width="380"
+                                     Visibility="Collapsed"/>
     </Grid>
 </views:WorkflowViewBase>

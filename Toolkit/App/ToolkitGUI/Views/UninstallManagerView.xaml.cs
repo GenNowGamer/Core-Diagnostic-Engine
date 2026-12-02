@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Windows.Controls;
 using ToolkitGUI.Models;
 using ToolkitGUI.ViewModels;
@@ -14,6 +14,7 @@ namespace ToolkitGUI.Views
             InitializeComponent();
             _vm = new UninstallManagerViewModel();
             DataContext = _vm;
+            AssistantDrawer.BindContext(_vm);
             Loaded += async (_, _) => await _vm.LoadAsync();
         }
 
@@ -27,6 +28,16 @@ namespace ToolkitGUI.Views
         {
             if ((sender as Button)?.Tag is InstalledProgram prog)
                 _vm.ForceRemoveCommand.Execute(prog);
+        }
+
+        private void AskAssistant_Click(object sender, RoutedEventArgs e)
+        {
+            AssistantDrawer.Toggle();
+        }
+
+        private void AssistantSelectCheckBox_Click(object sender, RoutedEventArgs e)
+        {
+            _vm.NotifyAssistantContextChanged();
         }
     }
 }

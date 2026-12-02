@@ -24,9 +24,13 @@
                     <TextBlock Text="View installed programs. Uninstall prefers quiet/MSI paths and checks leftovers; Force Remove clears ARP entries with optional folder cleanup."
                                FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,0"/>
                 </StackPanel>
-                <Button Content="↻  Refresh" Style="{StaticResource ActionButtonStyle}"
-                        HorizontalAlignment="Right" VerticalAlignment="Center"
-                        Command="{Binding RefreshCommand}" Padding="18,9"/>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button x:Name="AskAssistantButton" Content="💬  Ask Assistant"
+                            Style="{StaticResource ActionButtonStyle}"
+                            Click="AskAssistant_Click" Padding="14,9" Margin="0,0,8,0"/>
+                    <Button Content="↻  Refresh" Style="{StaticResource ActionButtonStyle}"
+                            Command="{Binding RefreshCommand}" Padding="18,9"/>
+                </StackPanel>
             </Grid>
         </Border>
 
@@ -46,8 +50,14 @@
             </controls:ResponsiveToolbar>
         </Border>
 
-        <!-- Programs Grid -->
-        <DataGrid Grid.Row="2"
+        <!-- Programs Grid + Collapsible Assistant Drawer -->
+        <Grid Grid.Row="2">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
+        <DataGrid Grid.Column="0"
                   ItemsSource="{Binding FilteredPrograms}"
                   AutoGenerateColumns="False"
                   IsReadOnly="True"
@@ -84,6 +94,16 @@
                 </Style>
             </DataGrid.ColumnHeaderStyle>
             <DataGrid.Columns>
+                <DataGridTemplateColumn Header="✓" Width="36" MinWidth="36" CanUserResize="False">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <CheckBox IsChecked="{Binding IsAssistantSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                      Click="AssistantSelectCheckBox_Click"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center"
+                                      ToolTip="Select row to send to Ask Assistant"/>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
                 <DataGridTextColumn Header="NAME"         Binding="{Binding Name}"        Width="2*" MinWidth="120"/>
                 <DataGridTextColumn Header="PUBLISHER"    Binding="{Binding Publisher}"   Width="1.5*" MinWidth="100"/>
                 <DataGridTextColumn Header="VERSION"      Binding="{Binding Version}"     Width="*" MinWidth="70"/>
@@ -113,7 +133,7 @@
         </DataGrid>
 
         <!-- Loading overlay -->
-        <Border Grid.Row="2" Background="{DynamicResource LoadingOverlayBrush}"
+        <Border Grid.Column="0" Background="{DynamicResource LoadingOverlayBrush}"
                 Visibility="{Binding IsLoading, Converter={StaticResource BoolToVis}}">
             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                 <TextBlock Text="Loading programs..." FontSize="16" FontWeight="SemiBold"
@@ -122,5 +142,11 @@
                              Foreground="{DynamicResource AccentBlueBrush}" BorderThickness="0"/>
             </StackPanel>
         </Border>
+
+        <controls:AssistantDrawerControl x:Name="AssistantDrawer"
+                                         Grid.Column="1"
+                                         Width="380"
+                                         Visibility="Collapsed"/>
+        </Grid>
     </Grid>
 </UserControl>

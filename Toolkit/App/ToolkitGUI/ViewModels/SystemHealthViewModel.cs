@@ -11,6 +11,7 @@ using System.Windows.Media;
 using Microsoft.Win32;
 using ToolkitGUI;
 using ToolkitGUI.Models;
+using ToolkitGUI.Models.Assistant;
 using ToolkitGUI.Services;
 
 namespace ToolkitGUI.ViewModels
@@ -798,6 +799,50 @@ namespace ToolkitGUI.ViewModels
             "INCOMPLETE" => new SolidColorBrush(Color.FromRgb(0x5A, 0x6B, 0x80)),
             "N/A" => new SolidColorBrush(Color.FromRgb(0x5A, 0x6B, 0x80)),
             _ => new SolidColorBrush(Color.FromRgb(0x5A, 0x6B, 0x80))
+        };
+
+        // ─── Built-in Assistant Context ──────────────────────────────────────────
+
+        public override string ToolDisplayName => "System Health Check";
+
+        public override IReadOnlyList<string> QuickPrompts { get; } = new[]
+        {
+            "Are there any health concerns on this PC?",
+            "How does System Health Check work?",
+            "Where are CDE reports saved?"
+        };
+
+        public override IReadOnlyList<AssistantContextItem> GetAllItems()
+        {
+            return Findings.Select(ToAssistantContextItem).ToList();
+        }
+
+        public override IReadOnlyList<AssistantContextItem> FindItemsByName(string query)
+        {
+            if (string.IsNullOrWhiteSpace(query))
+                return Array.Empty<AssistantContextItem>();
+
+            return Findings
+                .Where(f => (!string.IsNullOrWhiteSpace(f.CheckLabel) && query.Contains(f.CheckLabel, StringComparison.OrdinalIgnoreCase))
+                         || (!string.IsNullOrWhiteSpace(f.StepName) && query.Contains(f.StepName, StringComparison.OrdinalIgnoreCase)))
+                .Select(ToAssistantContextItem)
+                .ToList();
+        }
+
+        private AssistantContextItem ToAssistantContextItem(HealthFindingViewModel f) => new()
+        {
+            ToolId = ToolId,
+            ItemType = "HealthFinding",
+            Title = string.IsNullOrWhiteSpace(f.CheckLabel) ? f.StepName : f.CheckLabel,
+            Subtitle = f.DetailOverview,
+            SourceObject = f,
+            Metadata = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["Name"] = string.IsNullOrWhiteSpace(f.CheckLabel) ? f.StepName : f.CheckLabel,
+                ["Status"] = f.Status,
+                ["Category"] = f.CategoryLabel,
+                ["Overview"] = string.IsNullOrWhiteSpace(f.DetailOverview) ? f.Detail : f.DetailOverview
+            }
         };
     }
 }

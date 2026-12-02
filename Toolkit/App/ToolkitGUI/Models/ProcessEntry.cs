@@ -10,6 +10,7 @@ namespace ToolkitGUI.Models
         private double _ram;
         private string _status = string.Empty;
         private bool _isNew;
+        private bool _isAssistantSelected;
 
         public int    Pid         { get; set; }
         public string Name        { get; set; } = string.Empty;
@@ -72,6 +73,12 @@ namespace ToolkitGUI.Models
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(NewDisplay));
             }
+        }
+
+        public bool IsAssistantSelected
+        {
+            get => _isAssistantSelected;
+            set { _isAssistantSelected = value; OnPropertyChanged(); }
         }
 
         public event PropertyChangedEventHandler? PropertyChanged;

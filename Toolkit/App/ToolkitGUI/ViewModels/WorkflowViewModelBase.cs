@@ -14,13 +14,14 @@ using System.Windows.Input;
 using System.Windows.Media;
 using ToolkitGUI;
 using ToolkitGUI.Models;
+using ToolkitGUI.Models.Assistant;
 using ToolkitGUI.Services;
 using ToolkitGUI.Views;
 
 namespace ToolkitGUI.ViewModels
 {
     /// <summary>Base ViewModel shared by all workflow views.</summary>
-    public abstract class WorkflowViewModelBase : INotifyPropertyChanged
+    public abstract class WorkflowViewModelBase : INotifyPropertyChanged, IAssistantContextProvider
     {
         private static readonly Regex StructuredResultLineRegex = new(@"^\[(?<source>[^\]]+)\]\s*(?<name>.+)$", RegexOptions.Compiled);
         private static readonly Regex PostOpStartupPayloadRegex = new(
@@ -1443,5 +1444,31 @@ namespace ToolkitGUI.ViewModels
         public event PropertyChangedEventHandler? PropertyChanged;
         protected void OnPropertyChanged([CallerMemberName] string? name = null)
             => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+
+        // ─── Built-in Assistant Context ──────────────────────────────────────────
+
+        public virtual string ToolId => GetType().Name.Replace("ViewModel", string.Empty);
+
+        public virtual string ToolDisplayName =>
+            string.IsNullOrWhiteSpace(OperationTitle) || OperationTitle == "Workflow"
+                ? ToolId
+                : OperationTitle;
+
+        public virtual IReadOnlyList<string> QuickPrompts => new[]
+        {
+            $"How does {ToolDisplayName} work?",
+            "What do warnings or errors mean?",
+            "Where are CDE reports saved?"
+        };
+
+        public event EventHandler? ContextChanged;
+
+        public void NotifyAssistantContextChanged() => ContextChanged?.Invoke(this, EventArgs.Empty);
+
+        public virtual IReadOnlyList<AssistantContextItem> GetCheckedItems() => Array.Empty<AssistantContextItem>();
+
+        public virtual IReadOnlyList<AssistantContextItem> GetAllItems() => Array.Empty<AssistantContextItem>();
+
+        public virtual IReadOnlyList<AssistantContextItem> FindItemsByName(string query) => Array.Empty<AssistantContextItem>();
     }
 }

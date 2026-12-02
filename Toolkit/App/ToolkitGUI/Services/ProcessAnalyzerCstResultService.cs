@@ -1655,6 +1655,7 @@ namespace ToolkitGUI.Services
     public sealed class ProcessAnalyzerCstFindingRow : System.ComponentModel.INotifyPropertyChanged
     {
         private bool _isSelected;
+        private bool _isAssistantSelected;
 
         public string Id { get; init; } = string.Empty;
         public string Severity { get; init; } = string.Empty;
@@ -1682,6 +1683,18 @@ namespace ToolkitGUI.Services
                     return;
                 _isSelected = value;
                 PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(IsSelected)));
+            }
+        }
+
+        public bool IsAssistantSelected
+        {
+            get => _isAssistantSelected;
+            set
+            {
+                if (_isAssistantSelected == value)
+                    return;
+                _isAssistantSelected = value;
+                PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(IsAssistantSelected)));
             }
         }
 

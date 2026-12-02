@@ -15,6 +15,7 @@ using Microsoft.Win32;
 using System.Windows;
 using System.Windows.Media;
 using ToolkitGUI.Models;
+using ToolkitGUI.Models.Assistant;
 using ToolkitGUI.Services;
 using ToolkitGUI.Views;
 using WinForms = System.Windows.Forms;
@@ -2474,8 +2475,10 @@ namespace ToolkitGUI.ViewModels
     }
 
     // ── S.M.A.R.T. Analyzer ─────────────────────────────────────────────────
-    public sealed class SmartAttributeRow
+    public sealed class SmartAttributeRow : INotifyPropertyChanged
     {
+        private bool _isAssistantSelected;
+
         public int Id { get; set; }
         public string Name { get; set; } = string.Empty;
         public int Current { get; set; } = -1;
@@ -2491,6 +2494,14 @@ namespace ToolkitGUI.ViewModels
         public string RawDisplay => Raw.ToString();
 
         public Brush StatusColor => SmartHealthBrush.For(Status);
+
+        public bool IsAssistantSelected
+        {
+            get => _isAssistantSelected;
+            set { _isAssistantSelected = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsAssistantSelected))); }
+        }
+
+        public event PropertyChangedEventHandler? PropertyChanged;
     }
 
     public sealed class SmartDriveResult
@@ -2554,7 +2565,7 @@ namespace ToolkitGUI.ViewModels
         }
     }
 
-    public sealed class SmartAnalyzerViewModel : INotifyPropertyChanged
+    public sealed class SmartAnalyzerViewModel : INotifyPropertyChanged, IAssistantContextProvider
     {
         private static readonly JsonSerializerOptions JsonOpts = new() { PropertyNameCaseInsensitive = true };
 
@@ -2875,6 +2886,86 @@ namespace ToolkitGUI.ViewModels
             public int Threshold { get; set; }
             public long Raw { get; set; }
             public string? Status { get; set; }
+        }
+
+        // ─── Built-in Assistant Context ──────────────────────────────────────────
+
+        public string ToolId => "SmartAnalyzer";
+        public string ToolDisplayName => "S.M.A.R.T. Analyzer";
+
+        public IReadOnlyList<string> QuickPrompts { get; } = new[]
+        {
+            "Explain checked S.M.A.R.T. attributes",
+            "Is this drive failing?",
+            "How does S.M.A.R.T. Analyzer work?"
+        };
+
+        public event EventHandler? ContextChanged;
+
+        public void NotifyAssistantContextChanged() => ContextChanged?.Invoke(this, EventArgs.Empty);
+
+        public IReadOnlyList<AssistantContextItem> GetCheckedItems()
+        {
+            if (SelectedDrive == null)
+                return Array.Empty<AssistantContextItem>();
+
+            return SelectedDrive.Attributes
+                .Where(a => a.IsAssistantSelected)
+                .Select(a => ToAssistantContextItem(a, SelectedDrive))
+                .ToList();
+        }
+
+        public IReadOnlyList<AssistantContextItem> GetAllItems()
+        {
+            if (SelectedDrive == null)
+                return Array.Empty<AssistantContextItem>();
+
+            return SelectedDrive.Attributes
+                .Select(a => ToAssistantContextItem(a, SelectedDrive))
+                .ToList();
+        }
+
+        public IReadOnlyList<AssistantContextItem> FindItemsByName(string query)
+        {
+            if (SelectedDrive == null || string.IsNullOrWhiteSpace(query))
+                return Array.Empty<AssistantContextItem>();
+
+            return SelectedDrive.Attributes
+                .Where(a => !string.IsNullOrWhiteSpace(a.Name)
+                         && query.Contains(a.Name, StringComparison.OrdinalIgnoreCase))
+                .Select(a => ToAssistantContextItem(a, SelectedDrive))
+                .ToList();
+        }
+
+        private AssistantContextItem ToAssistantContextItem(SmartAttributeRow a, SmartDriveResult drive)
+        {
+            var hasCompanionSectorErrors = drive.Attributes.Any(other =>
+                other.Id != a.Id
+                && (other.Name.Contains("Reallocated", StringComparison.OrdinalIgnoreCase)
+                    || other.Name.Contains("Pending", StringComparison.OrdinalIgnoreCase)
+                    || other.Name.Contains("Uncorrectable", StringComparison.OrdinalIgnoreCase))
+                && other.Raw > 0);
+
+            return new AssistantContextItem
+            {
+                ToolId = ToolId,
+                ItemType = "SmartAttribute",
+                Title = a.Name,
+                Subtitle = $"{drive.Model} ({a.Status})",
+                SourceObject = a,
+                Metadata = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["Id"] = a.IdDisplay,
+                    ["Name"] = a.Name,
+                    ["Status"] = a.Status,
+                    ["Raw"] = a.RawDisplay,
+                    ["Current"] = a.CurrentDisplay,
+                    ["Worst"] = a.WorstDisplay,
+                    ["Threshold"] = a.ThresholdDisplay,
+                    ["Drive"] = drive.DisplayName,
+                    ["CompanionSectorErrors"] = hasCompanionSectorErrors ? "Present" : "None"
+                }
+            };
         }
     }
 

@@ -1,6 +1,7 @@
 <Window x:Class="ToolkitGUI.Views.ProcessAnalyzerCstResultDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:ToolkitGUI.Controls"
         Title="CST Scan"
         Height="820"
         Width="1080"
@@ -43,7 +44,12 @@
         </Style>
     </Window.Resources>
 
-    <Grid Margin="18">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+    <Grid Grid.Column="0" Margin="18">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
@@ -89,18 +95,26 @@
                                TextTrimming="CharacterEllipsis"/>
                 </StackPanel>
 
-                <Border x:Name="VerdictBadge"
-                        Grid.Column="1"
-                        Padding="14,8"
-                        CornerRadius="16"
-                        VerticalAlignment="Top"
-                        Background="{DynamicResource AccentBlueBrush}">
-                    <TextBlock x:Name="VerdictText"
-                               Text="Scanning..."
-                               Foreground="White"
-                               FontWeight="Bold"
-                               FontSize="13"/>
-                </Border>
+                <StackPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Top">
+                    <Border x:Name="VerdictBadge"
+                            Padding="14,8"
+                            CornerRadius="16"
+                            HorizontalAlignment="Right"
+                            Background="{DynamicResource AccentBlueBrush}">
+                        <TextBlock x:Name="VerdictText"
+                                   Text="Scanning..."
+                                   Foreground="White"
+                                   FontWeight="Bold"
+                                   FontSize="13"/>
+                    </Border>
+                    <Button x:Name="AskAssistantButton"
+                            Content="💬  Ask Assistant"
+                            Style="{StaticResource ActionButtonStyle}"
+                            Click="AskAssistant_Click"
+                            Padding="12,6"
+                            Margin="0,8,0,0"
+                            HorizontalAlignment="Right"/>
+                </StackPanel>
             </Grid>
         </Border>
 
@@ -335,6 +349,7 @@
                           Grid.Row="3"
                           Visibility="Collapsed"
                           IsExpanded="False"
+                          Expanded="SuppressedExpander_Expanded"
                           Background="{DynamicResource BackgroundLightBrush}"
                           BorderBrush="{DynamicResource BorderBrush}"
                           BorderThickness="0,1,0,0">
@@ -361,7 +376,7 @@
                                   HeadersVisibility="Column"
                                   GridLinesVisibility="Horizontal"
                                   RowHeaderWidth="0"
-                                  HorizontalAlignment="Left"
+                                  HorizontalAlignment="Stretch"
                                   VerticalAlignment="Stretch"
                                   EnableRowVirtualization="True"
                                   EnableColumnVirtualization="False"
@@ -378,6 +393,16 @@
                                 </Style>
                             </DataGrid.Resources>
                             <DataGrid.Columns>
+                                <DataGridTemplateColumn Header="✓" Width="36" MinWidth="36" CanUserResize="False">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <CheckBox IsChecked="{Binding IsAssistantSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                      Click="AssistantSelectCheckBox_Click"
+                                                      HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                      ToolTip="Select row to send to Ask Assistant"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
                                 <DataGridTextColumn Header="Severity" Binding="{Binding Severity}" Width="90" MinWidth="90"/>
                                 <DataGridTextColumn Header="Type" Binding="{Binding Type}" Width="100" MinWidth="100"/>
                                 <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="160" MinWidth="160"/>
@@ -487,5 +512,10 @@
                         Click="PrimaryButton_Click"/>
             </StackPanel>
         </Grid>
+    </Grid>
+    <controls:AssistantDrawerControl x:Name="AssistantDrawer"
+                                     Grid.Column="1"
+                                     Width="380"
+                                     Visibility="Collapsed"/>
     </Grid>
 </Window>

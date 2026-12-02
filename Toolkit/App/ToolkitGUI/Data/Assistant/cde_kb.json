@@ -1,0 +1,522 @@
+[
+    {
+        "chapter":  "Introduction",
+        "heading":  "What Core Diagnostic Engine does",
+        "body":  "Core Diagnostic Engine (CDE) is a repair and diagnostics toolkit for Windows PCs. It helps you find problems (slow performance, malware, boot failures, update errors) and run trusted repair steps from one organized program. CDE can run in two main environments: Environment â€” When you use it â€” What it means WinPE Mode â€” Boot from the CDE USB stick â€” A minimal Windows recovery environment. Best when Windows will not start normally or you need offline access to the customer\u0027s drive. Windows Mode â€” Run CDE.exe on a working Windows install â€” Full access to live Windows services, Windows Update, and most repair tools while Windows is running."
+    },
+    {
+        "chapter":  "Introduction",
+        "heading":  "What is on the USB toolkit",
+        "body":  "The CDE USB drive typically includes: - CDE WinPE — boots into the graphical CDE program - Core Hardware Utility (CHU) — pre-boot hardware tests before Windows loads - Windows Memory Diagnostic — memory test tool (when staged on the USB)"
+    },
+    {
+        "chapter":  "Introduction",
+        "heading":  "How this guide is organized",
+        "body":  "Each chapter explains what a tool does , when to use it , and step-by-step instructions . Callout boxes highlight tips, warnings, and WinPE-only features. Start with Getting Started if you are new to CDE, then follow the Recommended Repair Workflow for a practical order of operations on a typical service bench job."
+    },
+    {
+        "chapter":  "Getting Started",
+        "heading":  "Preparing the CDE Bootable USB (First-Time Setup)",
+        "body":  "When downloading CDE from GitHub as a zip archive, you must prepare your bootable media before booting a target machine. Due to Microsoft software licensing restrictions, proprietary Windows PE images ( boot.wim ) cannot be redistributed directly inside public downloads. CDE includes automated 1-click batch scripts to stage Windows PE and create your bootable drive with full UEFI and WinPE support."
+    },
+    {
+        "chapter":  "Getting Started",
+        "heading":  "Step 1: Extract the CDE Download",
+        "body":  "1. Download the latest CDE-vX.X.X-Portable.zip from GitHub. 2. Extract the entire contents of the .zip file into a local folder (for example, D:\\CDE or C:\\CDE-Portable ). 3. Open the extracted folder. The root contains CDE.exe , Build-WinPE.bat , and Prepare-USB.bat ."
+    },
+    {
+        "chapter":  "Getting Started",
+        "heading":  "Step 2: Generate the WinPE Image (`Build-WinPE.bat`)",
+        "body":  "To enable the full offline Windows PE recovery environment (required for offline DISM, offline registry servicing, and offline malware remediation): 1. Install the official Microsoft Windows ADK and Windows PE Add-on on your technician PC. 2. Double-click Build-WinPE.bat in the root directory (click Yes on the UAC Administrator prompt). 3. The script will automatically: - Stage the base Windows PE image and boot files ( bootmgr , bootmgr.efi , Boot\\BCD , and boot.sdi ) directly from your ADK installation. - Inject required PowerShell optional components ( WMI , NetFx , Scripting , PowerShell , and StorageWMI ). - Inject storage and network drivers along with CDE startup orchestration ( startnet.cmd ). - Commit the customized image as sources\\boot.wim ."
+    },
+    {
+        "chapter":  "Getting Started",
+        "heading":  "Step 3: Create the Bootable USB (`Prepare-USB.bat`)",
+        "body":  "Once sources\\boot.wim is generated: 1. Insert a USB flash drive (16 GB or 32 GB recommended). 2. Double-click Prepare-USB.bat in the root directory (or press Y when prompted at the end of Build-WinPE.bat ). 3. An interactive table will list all connected disks. Enter your USB drive\u0027s Disk Number and type YES to confirm. 4. The tool will format the drive as FAT32, copy all CDE files (including the newly generated boot.wim ), and configure the rEFInd graphical bootloader for UEFI systems and BIOS boot sectors. ---"
+    },
+    {
+        "chapter":  "Getting Started",
+        "heading":  "Booting from the CDE USB",
+        "body":  "1. Insert the prepared CDE USB drive into the computer. 2. Power on and open the UEFI/BIOS boot menu (often F12, F11, Esc, or F8 — varies by manufacturer). 3. Choose the USB drive as the boot device. 4. When the rEFInd graphical menu appears, select your desired environment: - CDE WinPE: Launches the offline Windows recovery environment with full OS repair tools. - Core Hardware Utility (CHU): Boots bare-metal CPU, memory, and low-level storage controller diagnostics with zero operating system overhead. Tip: If Secure Boot blocks CHU or custom boot files, disable Secure Boot in firmware settings for diagnostic sessions."
+    },
+    {
+        "chapter":  "Getting Started",
+        "heading":  "WinPE boot menu (keys 1–7)",
+        "body":  "After WinPE loads, CDE shows a full-screen boot menu. Press a number key or click an option: Key â€” Option â€” Use when 1 â€” Launch CDE Toolkit GUI â€” You want CDE tools in WinPE without loading the customer\u0027s Windows registry 2 â€” Launch CDE + Load Offline OS â€” You need to scan or repair the customer\u0027s installed Windows (malware scan, offline DISM, startup audit, account recovery) 3 â€” WinPE Command Prompt â€” You need a raw command line 4 â€” PowerShell (WinPE) â€” You need PowerShell scripts in WinPE 5 â€” Network Setup â€” You need network in WinPE ( wpeinit ) 6 â€” Reboot â€” Restart the computer 7 â€” Shutdown â€” Power off the computer Important: For most repair jobs on a customer\u0027s drive, choose option 2 so CDE can load their offline Windows installation. You will be asked to confirm before registry hives are loaded. Tip: Options 1 and 2 continue in the same ToolkitGUI.exe process — the boot menu closes and the main CDE window opens. If you return to a text recovery menu instead, sync the latest GUI from Publish-ToolkitGUI.ps1 and check CDE\\Runtime\\winpe startup.log on the USB."
+    },
+    {
+        "chapter":  "Getting Started",
+        "heading":  "Administrator access (UAC)",
+        "body":  "CDE runs with administrator rights. Windows will show a User Account Control prompt — choose Yes . Many repair tools need elevated access to system files, the registry, and disk volumes."
+    },
+    {
+        "chapter":  "Getting Started",
+        "heading":  "The CDE main window",
+        "body":  "After the boot menu (or when launching CDE.exe on a full Windows system): - Left sidebar — tools grouped as Main, Repair, Maintenance, and Utilities - Top header — computer name, environment badge (WinPE or Windows), CPU/RAM/SMART summary, uptime - Work order strip — optional case tracking from the Dashboard"
+    },
+    {
+        "chapter":  "Getting Started",
+        "heading":  "Work orders (Dashboard)",
+        "body":  "What this does: Keeps client name, phone, notes, and case ID with your session so diagnostics, repairs, and standalone scans are logged together. 1. Open Dashboard in the sidebar. 2. Enter client details and notes. 3. Click Generate or Save to start or update a work order. 4. Run diagnostics and repairs from other sidebar tools — results are tied to the active case. Case timeline (active work order only) — newest-first list of workflow runs, CHU pre-boot result loads, and Process Analyzer CST scans. Timestamps show as local friendly times (for example Jul 20, 2026 9:48 AM ). Use Open Report (PDF) or Open artifact on each row when paths are available. Suggested path — under What are you seeing? , CDE highlights the best-matching symptom when you Generate Work Order (from notes keywords) or when you click a symptom chip. The hint text and accent highlight show the recommended path; the detail panel lists follow-up tools and health-check presets. Click a symptom to confirm or change the path. Recent work orders — lists saved cases from CDE\\Runtime\\WorkOrders\\ . Click a case for run history in the detail window (Opened/Closed times use local friendly dates such as Jul 20, 2026 9:48 AM ). Use Clear Recent to remove all case JSON files (closed-case PDFs in WorkOrders\\ are kept). Symptom cards — five paths: Slow PC, Suspected Malware, Tech Support Scam, Network Issues, Won\u0027t Boot. Selecting one saves GuidanceContext on the work order and can jump you to the matching health preset or repair tool. Tip: On a USB toolkit, work orders are stored on the USB media so you can review past jobs later. Internal case JSON lives under CDE\\Runtime\\WorkOrders\\ ; the printable PDF for a closed case is saved to WorkOrders\\{CaseId}.pdf . Open a closed case from Recent work orders for run history, or use Open Final Report for the PDF."
+    },
+    {
+        "chapter":  "Getting Started",
+        "heading":  "Built-in Ask Assistant",
+        "body":  "What this does: Provides an offline, deterministic side-drawer assistant inside CDE tools and workflows to answer questions about CDE features and analyze specific result rows without requiring an internet connection or AI model. 1. Click Ask Assistant in the top-right header of a supported tool (such as Startup Manager , Process Analyzer , Uninstall Manager , S.M.A.R.T. Analyzer , System Health Check , CST Scan Results , Malware Cleanup , OS Repair , Disk \u0026 Boot Repair , or Hijack \u0026 Scam Repair ). 2. To ask about specific entries, check the ✓ box next to one or more result rows — the drawer header confirms Attached: N checked item(s) . 3. Type a question (or click a quick-prompt chip) to evaluate checked items, scan the current list (for example, asking for bloatware in Uninstall Manager or health concerns in System Health Check), or search this User Guide."
+    },
+    {
+        "chapter":  "Recommended Workflow",
+        "heading":  "Start here: a practical bench order",
+        "body":  "Use this order for a typical \"computer won\u0027t behave\" job. Adjust based on the customer\u0027s symptoms. On the Dashboard , the What are you seeing? symptom cards mirror this workflow. Enter client notes and Generate Work Order — CDE infers the best path from keywords in your notes (or click a symptom chip to choose explicitly). The suggested card highlights immediately and shows follow-up tools. Symptoms → Health Check → Targeted tests → Repair → Verify → Cleanup"
+    },
+    {
+        "chapter":  "Recommended Workflow",
+        "heading":  "Step 1 — Understand the problem",
+        "body":  "Ask what changed: updates, new software, malware pop-ups, no boot, slow performance, network loss. Note whether Windows starts normally."
+    },
+    {
+        "chapter":  "Recommended Workflow",
+        "heading":  "Step 2 — Boot CDE correctly",
+        "body":  "Situation â€” Boot choice Windows starts; run CDE on the live system â€” Launch CDE.exe as administrator Windows won\u0027t start; repair from USB â€” USB boot → WinPE menu option 2 (Offline OS) Hardware suspicion before OS loads â€” rEFInd → Core Hardware Utility (CHU) first"
+    },
+    {
+        "chapter":  "Recommended Workflow",
+        "heading":  "Step 3 — Run System Health Check",
+        "body":  "Open System Health Check → choose a preset ( Recommended , Quick Vitals , Deep System , or Full Audit ) or pick checks manually → Run Health Check . Review the scored findings and the full technical detail beneath them. Yellow (Warn) and red (Fail) items tell you where to focus next; Severity, Confidence, Evidence, and Recommendations explain why. The selected card is marked VIEWING in the left list."
+    },
+    {
+        "chapter":  "Recommended Workflow",
+        "heading":  "Step 4 — Deepen diagnostics as needed",
+        "body":  "If health check suggests… â€” Go to… Disk problems â€” S.M.A.R.T. Analyzer and/or Diag \u0026 Repair → Storage CPU/RAM stress â€” Diag \u0026 Repair → CPU / Memory Malware concern â€” Malware Cleanup (Defender + Core Security Tool) Browser/search hijacks, proxy/DNS tampering, security settings â€” Hijack \u0026 Scam Repair Boot/startup issues â€” Startup Manager ; security audits in Health Check OS file corruption â€” OS Repair (SFC/DISM)"
+    },
+    {
+        "chapter":  "Recommended Workflow",
+        "heading":  "Step 5 — Apply repairs",
+        "body":  "Use the smallest fix that addresses the finding: - Fast Fixes for quick network/cache/service issues on live Windows - OS Repair for system file and component store problems - Disk \u0026 Boot Repair (WinPE only) for boot manager and BCD issues - Post-Op Cleanup after malware removal or major changes - Hijack \u0026 Scam Repair when health checks or symptoms point to browser, network, or security-setting hijacks"
+    },
+    {
+        "chapter":  "Recommended Workflow",
+        "heading":  "Step 6 — Verify and document",
+        "body":  "Re-run critical checks. On the Dashboard , follow the highlighted suggested path under What are you seeing? — click the symptom card to open System Health with the matching preset (or use the follow-up buttons). The Case timeline card lists workflows, CHU pre-boot loads, and standalone CST scans for the active case. Use Open Report from System Health Check, Hijack \u0026 Scam Repair, Process Analyzer, S.M.A.R.T. Analyzer, the workflow execution window (when shown), or the case timeline when you need a customer-facing PDF ( Logs\\ ). For Diag \u0026 Repair and Disk \u0026 Boot Repair , use the case timeline or browse Logs\\ directly. When starting a fresh case on a shared USB, clear scan artifacts from Settings → Clear Test \u0026 Scan Logs , then remove old case records from Dashboard → Clear Recent if the recent list is cluttered. WinPE only: Disk \u0026 Boot Repair, offline DISM/SFC, and offline Windows Update package removal require WinPE with the customer\u0027s OS loaded (menu option 2)."
+    },
+    {
+        "chapter":  "Diagnostics",
+        "heading":  "Diagnostics",
+        "body":  "This chapter covers the main find problems tools in the MAIN sidebar section."
+    },
+    {
+        "chapter":  "Diagnostics",
+        "heading":  "System Health Check",
+        "body":  "What this does: Runs a catalog of automated checks (vitals, deep system info, audits, security reviews) and presents scored findings together with detailed technical inventories and a PDF report. On the results screen, you can drag-select and copy text from the REVIEW pane (evidence, impact, recommendations, and detailed output)."
+    },
+    {
+        "chapter":  "Diagnostics",
+        "heading":  "When to use it",
+        "body":  "- First pass on any machine (quick overview) - Before and after major repairs (before/after comparison) - When you need one report covering many areas"
+    },
+    {
+        "chapter":  "Diagnostics",
+        "heading":  "Steps",
+        "body":  "1. Sidebar → System Health Check 2. Use a preset ( Recommended , Quick Vitals , Deep System , Full Audit ) or tick individual checks in the category list ( Select All / Clear All as needed) 3. Click Run Health Check 4. Review the left-side cards — green Pass, yellow Warn, red Fail. The currently open card has a blue highlight, left accent, and VIEWING badge 5. In the right panel, review: - Actionable / verified findings — Finding, Impact, Severity, evidence-quality Classification (Confirmed fault / Corroborated suspect / Single signal / Inventory / Expected limitation / Incomplete), deterministic Confidence (0–100 match score), Evidence, and Recommendations - Detailed results — the full adapter, device, service, event, or inventory information collected by the check 6. The Findings list follows the catalog order in Config/HealthCheckCatalog.json ( findingsDisplayOrder : Activation through Remote Access) 7. Click Open Report for a printable PDF summary ( Logs\\ ) Confidence: This is a deterministic rule/evidence match score from 0–100, not a probability that hardware or software is faulty. Classification: Evidence quality for triage (aligned with validate-then-confirm practice). Inventory, expected limitations, and incomplete checks are kept out of the Items-to-address list even when severity text looks serious."
+    },
+    {
+        "chapter":  "Diagnostics",
+        "heading":  "What is included",
+        "body":  "Category â€” Examples Quick Vitals â€” OS version, CPU load (multi-sample sustained), RAM (multi-sample sustained), disk space, activation, battery health, recent errors Deep System â€” Driver signatures and filter inventory, Windows Update stack (idle Stopped + Manual wuauserv is normal on Win10/11), network adapters, GPU information, GPU functional tests, thermal events (7 days), Reliability Monitor, critical events System Audit â€” Installed software, services, startup entries, event logs, partitions Security Audits â€” Autoruns (publisher-aware), hosts file, browser extensions, scheduled tasks (publisher-aware), browser/network hijack, Defender exclusions and security tampering, ransomware recovery, miner behavior (sustained CPU sample), remote access Overall health: Runs may report Healthy , Healthy with notes (soft limitations/incomplete only), Warning , or Critical — driven by finding Classification, not raw Warn count. Important: Heavy scans (SMART deep tests, Defender, line-item hardware tests) are not in Health Check — use S.M.A.R.T. Analyzer , Diag \u0026 Repair , and Malware Cleanup instead."
+    },
+    {
+        "chapter":  "Diagnostics",
+        "heading":  "Event and GPU findings",
+        "body":  "- Event-log checks correlate related records into findings such as unexpected shutdown, BSOD, application crash, storage/NTFS, WHEA corrected vs uncorrected hardware errors, service, update, and display-driver failures. Noisy clusters require a minimum event count before they become actionable; unmatched errors are capped with an aggregate remainder. Raw/deduplicated event evidence remains available in the detailed output. - GPU Information is inventory-only. GPU Functional Tests is a separate active check covering driver state, DirectX, OpenGL, Vulkan, a capped VRAM write/readback test, and best-effort temperature reporting. - WinPE, Remote Desktop, Microsoft Basic Display, missing graphics runtimes, or unavailable vendor temperature tools can produce N/A . That means the test could not run in that environment; it is not automatically a failure. ---"
+    },
+    {
+        "chapter":  "Diagnostics",
+        "heading":  "S.M.A.R.T. Analyzer",
+        "body":  "What this does: Reads disk self-monitoring data (SMART) for fixed internal and external drives and shows health attributes. Removable media: USB flash drives, memory cards, and other removable media are not listed or scanned (including the CDE boot USB in WinPE). USB external hard drives that report as fixed media may still appear."
+    },
+    {
+        "chapter":  "Diagnostics",
+        "heading":  "Steps",
+        "body":  "1. Sidebar → S.M.A.R.T. Analyzer 2. Select a drive from the list 3. Click Scan (or refresh) 4. Review overall health badge and attribute table 5. When the scan finishes, Open Report enables and opens the PDF under Logs\\ (built from the scan results — status should not stay on “Saving…” forever)"
+    },
+    {
+        "chapter":  "Diagnostics",
+        "heading":  "Next steps",
+        "body":  "- Failing SMART → recommend drive replacement; run Diag \u0026 Repair → Storage for read tests - Healthy SMART but slow disk → check free space (Health Check) and temp files ( Temp File Cleaner ) ---"
+    },
+    {
+        "chapter":  "Diagnostics",
+        "heading":  "Diag \u0026 Repair",
+        "body":  "What this does: Runs detailed line-by-line hardware tests (CPU, memory, storage) plus an optional Core Security Tool scan-only pass — similar to commercial PC diagnostic suites."
+    },
+    {
+        "chapter":  "Diagnostics",
+        "heading":  "Profiles",
+        "body":  "Profile â€” Use when Quick â€” Bench triage; shorter run times Extended â€” Deeper stress; more thorough disk and CPU work"
+    },
+    {
+        "chapter":  "Diagnostics",
+        "heading":  "Steps",
+        "body":  "1. Sidebar → Diag \u0026 Repair 2. Choose Quick or Extended 3. Click Run All Tests or run CPU Tests , Memory Tests , Storage Tests , or CST Scan individually 4. Watch the live results table as each sub-test completes 5. After CST scan, review the post-scan dialog for detections (remediation optional) 6. A PDF report is saved under Logs\\ when the run finishes. With an active work order, use Dashboard → Case timeline → Open Report ; there is no Open Report button on the Diag \u0026 Repair screen itself Tip: Run CDE as Administrator for full storage physical-read tests. In WinPE with offline Windows loaded, CST can scan the customer\u0027s volume. Removable media: Storage tests run only on fixed testable drives. USB flash sticks, SD/microSD cards, and the toolkit boot USB are excluded automatically. If no fixed drives are present, storage discovery fails with no physical drives detected."
+    },
+    {
+        "chapter":  "Diagnostics",
+        "heading":  "CPU tests (PowerShell 5.1)",
+        "body":  "On Windows 10/11, CDE runs under PowerShell 5.1 . CPU SIMD line tests (MMX, SSE, SSE2, …) use CdeCpuSimdCli.exe , published self-contained next to ToolkitGUI.exe . You should see Pass or Fail per row — not a permanent Warn with “stub engine.” If every SIMD row warns about a stub, republish with Publish-ToolkitGUI.ps1 and run SyncUSB.bat . ---"
+    },
+    {
+        "chapter":  "Diagnostics",
+        "heading":  "Testable drive policy (Diag \u0026 Repair, S.M.A.R.T., CHU)",
+        "body":  "CDE and CHU use the same intent: do not hardware-test removable media. Surface â€” What is excluded â€” What may still be tested Diag \u0026 Repair → Storage â€” Removable media ( Win32 DiskDrive.MediaType / Get-Disk.IsRemovable ) â€” Internal SATA/NVMe; many USB external HDDs (fixed media) S.M.A.R.T. Analyzer â€” Same filter via PhysicalDiskCatalog.psm1 â€” Same CHU (UEFI) â€” EFI BLOCK IO MEDIA.RemovableMedia at drive enumeration â€” Fixed disks only in the storage test tree Not affected: Disk \u0026 Boot Repair still lists all disks (including removable) for layout and repair work. System Health disk inventory is unchanged. ---"
+    },
+    {
+        "chapter":  "Diagnostics",
+        "heading":  "CHU Pre-Boot Results",
+        "body":  "What this does: Shows JSON results from Core Hardware Utility ( CoreDiag.efi ) after you run pre-boot hardware tests from the rEFInd menu."
+    },
+    {
+        "chapter":  "Diagnostics",
+        "heading":  "Steps",
+        "body":  "1. Boot USB → rEFInd → Core Hardware Utility (loads CHUPrep.efi , then CoreDiag.efi ) 2. Run memory, storage, or CPU tests (or Run All) — storage tests target fixed drives only (boot USB and other removable media are not listed) 3. After tests, use UP/DOWN in the results review screen to scroll the full list; press ENTER to return to the CHU menu 4. Boot back into CDE WinPE or Windows 5. Sidebar → CHU Pre-Boot Results → Refresh Results are stored on the toolkit volume under EFI\\CoreDiag\\Results . Session logs are under EFI\\CoreDiag\\Logs (written from early boot when the CDEDATA volume is available). Display modes: On many desktops CHU uses a PC-Check-style text interface. On some laptops the firmware shows only a GOP framebuffer — CHU switches to a graphics menu automatically. Both paths support the same tests and review scroll. The status bar shows a rollup (pass / warn / fail counts). When a test maps to the hardware catalog, the row shows the catalog display name. For warned or failed tests, use Open matching Diag \u0026 Repair test to jump to the same test in Diag \u0026 Repair (highlighted, no auto-run). With an active work order, loading results also adds a CHU pre-boot entry to the Dashboard case timeline. ---"
+    },
+    {
+        "chapter":  "Diagnostics",
+        "heading":  "CHU vs Diag \u0026 Repair",
+        "body":  "Tool â€” When it runs â€” Best for CHU (UEFI) â€” Before Windows starts â€” Raw hardware validation (CPU verify, physical RAM patterns, SMART/DST, denser storage reads) — no OS interference Diag \u0026 Repair (WinPE/Windows) â€” Inside CDE GUI â€” Technician workflow, combined with CST, live progress in CDE Use both when a machine has intermittent hardware faults — CHU for pre-boot proof, Diag \u0026 Repair for documented in-session runs with PDF workflow output. CHU depth (2026-07-21): UEFI catalog tests now use real CPU verify loops (not CPUID-only), distinct storage read modes, ATA/NVMe short self-test when the firmware supports it, and SMART threshold comparison ( D1h ) with conservative WARN/FAIL rules. Extended memory adds extra moving-inversion patterns and a short retention-lite pass. See Core Hardware Utility\\session handoff.md . When Diag \u0026 Repair detects conditions requiring bare-metal validation (soft CPU stress shortfalls or storage elevation warnings ), the view shows a CHU guidance banner with a link to CHU Pre-Boot Results . Tests that successfully verify their memory pattern allocations report Passed: \u003ccoverage (with tested size and percentage of installed RAM). Run CHU from the USB pre-boot menu whenever full bare-metal physical validation across all installed RAM without operating system paging or reservation constraints is required. Hard Fail rows are re-tried once (confirm-on-Fail); a Pass on retry becomes Warn with a confirmation note."
+    },
+    {
+        "chapter":  "Diagnostics",
+        "heading":  "Battery, thermal, and reliability (Health Check)",
+        "body":  "- Battery Health — design vs full-charge capacity via ROOT\\WMI battery classes (same sources powercfg /batteryreport uses when Win32 Battery capacities are empty). - Thermal Events (7 days) — Kernel-Power / ACPI thermal-related System events. - Reliability Monitor — Stability Index + recent critical reliability records. Per-machine baselines (last Health/SMART snapshot) live under CDE\\Runtime\\Data\\baselines\\ and can surface SMART counter growth on the next run."
+    },
+    {
+        "chapter":  "Security",
+        "heading":  "Malware Cleanup",
+        "body":  "What this does: Runs antivirus and custom malware scanning tools from one screen."
+    },
+    {
+        "chapter":  "Security",
+        "heading":  "Tools in this view",
+        "body":  "Tool â€” Purpose Windows Defender Scan â€” Microsoft\u0027s built-in quick scan (live Windows) Core Security Tool (CST) â€” CDE\u0027s advanced scan engine with configurable scope and remediation"
+    },
+    {
+        "chapter":  "Security",
+        "heading":  "Steps — Core Security Tool",
+        "body":  "1. Sidebar → Malware Cleanup 2. Click Open on Core Security Tool 3. In the config dialog, set scan type ( ThreatScan / FullScan / CustomScan ), detection scope ( All recommended), and optional custom paths 4. The CST Scan Results window opens immediately with live progress (same layout as File Manager / Startup Manager / Process Analyzer). Pre-scan steps (targets, known-good baselines, path discovery) and file analysis both update the progress panel — the window should not sit idle with no status 5. When finished, the same window shows the verdict, metrics, and primary findings. If only low-confidence audit traces exist (with zero confirmed threats or actionable warnings), the dialog displays a green Pass (audit notes) verdict with an explanation in the header, and the Suppressed audit Findings ({count}) drawer automatically expands so traces are immediately visible. If actionable findings are also present, the drawer indicates the suppressed count and can be manually expanded to inspect those rows 6. Use Copy summary or Open Report for coverage notes and full scan narrative (coverage/action summary is not shown in the dialog footer) 7. Use Open Report to open the operator PDF ( Logs\\CST Scan .pdf ) generated when results appear 8. Select actionable findings and use Quarantine Selected , Remove Selected , or Restore from Manifest... — remediation runs with a per-item progress window, then a summary. No separate post-scan operator dialog is required after Malware Cleanup CST 9. Archive hits: inner zip::entry rows are review-only; select the parent .zip/.jar row to quarantine or remove the container ThreatScan is a high-risk-path triage (not full-disk AV). It walks ProgramData, Temp, Tasks, Startup, Downloads, Users\\Public , per-user Desktop / Documents / Roaming / INetCache (and more). Prefer FullScan or a folder CustomScan when hunting outside those roots. Authenticode timeout alone is a coverage event and does not create a security finding. An unsigned DLL in a risky path is only a weak signal unless another detector corroborates it; unsigned executables retain stronger handling. Empty EFI hash baselines are noted in Copy summary / PDF Coverage , not as a findings row. WinPE + offline OS: Boot menu option 2 so CST can scan the customer\u0027s Windows folder. Without offline load, CST may show \"no Windows volume found.\""
+    },
+    {
+        "chapter":  "Security",
+        "heading":  "Update Hash IOCs",
+        "body":  "Threat signature updates are in the CST config dialog under Threat Signature Database (not a separate Malware Cleanup button). ---"
+    },
+    {
+        "chapter":  "Security",
+        "heading":  "Security audits vs malware scans",
+        "body":  "CDE separates active scanning from configuration audits : Activity â€” Where to run it Defender scan, CST malware scan â€” Malware Cleanup Autoruns (publisher-aware), hosts file, browser extensions, scheduled tasks (publisher-aware), browser/network hijack, Defender exclusions/security tampering, ransomware recovery, driver/filter inventory, remote access â€” System Health Check → Security Audits or Deep System category Scheduled Tasks Audit flags non-Microsoft tasks with suspicious execute paths or unsigned COM handlers. Microsoft-signed software under AppData (e.g. OneDrive) is not flagged for path alone. COM-only actions show the resolved handler ( COM {guid} - path ) and a Review Reason when flagged. Security Tampering Audit inventories risky Microsoft Defender exclusions when Defender is available. If an active third-party antivirus is registered in Windows Security Center (for example Malwarebytes), Defender disabled/passive state and Defender API errors such as 0x800106BA are treated as expected coexistence — the Pass result names that product. Firewall, UAC, and SmartScreen weakenings still Warn. If Defender is disabled with no active third-party AV, those Defender findings remain Warns. Ransomware Recovery Audit reviews VSS/backup-service and Windows Recovery Environment state for recovery impairment. Driver Signature Audit also inventories file-system minifilters and disk/volume UpperFilters/LowerFilters; names on the shared CST filter allowlist (stock Windows and known security-product filters) are not suspicious merely because they are present. Important: Do not look for Autoruns or Hosts File checks under Malware Cleanup — they were moved to System Health Check only. ---"
+    },
+    {
+        "chapter":  "Security",
+        "heading":  "Hijack \u0026 Scam Repair",
+        "body":  "What this does: Scans for hijacked browser settings, network redirects, suspicious startup entries, tampered security settings, and remote-access tooling — then lets you repair selected items or review startup rows in Startup Manager."
+    },
+    {
+        "chapter":  "Security",
+        "heading":  "Scan workflow",
+        "body":  "1. Sidebar → Hijack \u0026 Scam Repair 2. Click Scan (becomes Re-Scan after the first completed scan) 3. While scanning, the findings grid shows a centered Scanning... overlay (same pattern as Startup Manager loading) 4. Review flagged rows in the grid; select a row for Finding Details below the grid (location, current value, repair action, guidance). Drag the splitter between Findings and Finding Details to resize 5. Check FIX on repairable rows, or click Select repairable to check all flagged items that can be fixed here 6. Click Repair Selected for bulk fixes, or Repair this item in Finding Details for one row"
+    },
+    {
+        "chapter":  "Security",
+        "heading":  "Grid columns",
+        "body":  "Column â€” Meaning FIX â€” Include in Repair Selected (enabled only when ACTION = Fix here) ACTION â€” Fix here (auto-repair), Startup Manager (review-only startup row), or Info only CATEGORY â€” Browser, Network, Security, Startup, Remote, etc. RISK â€” Severity (e.g. Hijacked, Suspicious) NAME â€” Short description of the finding"
+    },
+    {
+        "chapter":  "Security",
+        "heading":  "Reports and export",
+        "body":  "After a scan completes: Button â€” Use for Open Report â€” Open the operator PDF from Logs\\ (generated automatically after the scan) Use Show scan log in the detail toolbar if you need the raw workflow output."
+    },
+    {
+        "chapter":  "Security",
+        "heading":  "Startup Manager integration",
+        "body":  "- Startup Manager toolbar button opens Startup Manager with Suspicious only enabled - Manage on a startup finding jumps to Startup Manager filtered to that entry - Startup Manager Suspicious only uses hijack-scanner heuristics for startup entries and service-specific risk heuristics on the Services tab"
+    },
+    {
+        "chapter":  "Security",
+        "heading":  "Quick Repairs drawer",
+        "body":  "Expand Quick Repairs at the bottom of the view for bulk scripts (browser, network, security settings, repair-all). These run full repair workflows and may require elevation. Quick Repairs sits in its own bottom row so it does not cover Finding Details . Tip: Scan results stay in memory when you switch to another sidebar tool and return — you do not need to re-scan to review findings. Run Re-Scan after making system changes. Note: Some startup and extension findings are review-only in this scanner; disable or delete them in Startup Manager rather than Repair Selected . ---"
+    },
+    {
+        "chapter":  "Security",
+        "heading":  "After malware removal",
+        "body":  "1. Re-run System Health Check security audits 2. Run Post-Op Cleanup (browser cache, services, file associations, DNS/proxy reset, icon cache, optional hosts restore) 3. Check Startup Manager for suspicious startup entries 4. Deliver a PDF report from Malware Cleanup or Health Check to document what was found"
+    },
+    {
+        "chapter":  "Repair",
+        "heading":  "OS Repair",
+        "body":  "What this does: Repairs Windows system files, the component store, network stack, and Windows Update when the OS is damaged or misconfigured."
+    },
+    {
+        "chapter":  "Repair",
+        "heading":  "Tools",
+        "body":  "Tool â€” Full Windows â€” WinPE (offline OS loaded) System File Checker (SFC) â€” Online scan â€” Runs DISM instead (SFC needs a running component store) DISM â€” Online repair (optional install.wim source) â€” Offline repair against selected Windows folder Network Stack Reset â€” Yes â€” Not available in WinPE Windows Update Repair â€” Yes â€” Not available in WinPE Offline Update Uninstall â€” No â€” WinPE only — remove bad updates from offline image"
+    },
+    {
+        "chapter":  "Repair",
+        "heading":  "Steps — SFC / DISM (typical)",
+        "body":  "1. Sidebar → OS Repair 2. In WinPE, confirm the correct offline Windows installation is selected 3. Click SFC or DISM and wait for completion (may take 30+ minutes) 4. For DISM on full Windows, choose whether to browse for a matching install.wim / install.esd (recommended when Windows Update cannot supply repair files) 5. Review Pass/Fail/Warn in the workflow window; open PDF if needed 6. Reboot and test Windows normally"
+    },
+    {
+        "chapter":  "Repair",
+        "heading":  "DISM error 0x800f081f (source files not found)",
+        "body":  "If DISM completes with Warn and reports 0x800f081f , Windows Update could not download the files needed to repair the component store. 1. Mount a Windows ISO that matches the PC\u0027s edition and build (e.g. Windows 10 22H2 for build 19045.x) 2. Run DISM Image Repair again → Yes → select sources\\install.wim from the mounted ISO 3. After DISM reports Pass , run SFC on full Windows 4. If online repair still fails, try Windows Update Repair in OS Repair, then rerun DISM Manual elevated command (replace drive letter and index): text DISM /Online /Cleanup-Image /RestoreHealth /Source:wim:D:\\sources\\install.wim:6 /LimitAccess Use DISM /Get-WimInfo /WimFile:D:\\sources\\install.wim to find the correct index. Important: Never assume C:\\ is the customer drive in WinPE — always verify the offline Windows path. ---"
+    },
+    {
+        "chapter":  "Repair",
+        "heading":  "Disk \u0026 Boot Repair",
+        "body":  "What this does: Fixes boot configuration (BCD), EFI boot files, and master boot record issues when Windows will not start. WinPE only: This entire section is disabled when running CDE on a normal Windows desktop. Boot from USB to use it."
+    },
+    {
+        "chapter":  "Repair",
+        "heading":  "Steps",
+        "body":  "1. Boot USB → WinPE menu option 1 or 2 2. Sidebar → Disk \u0026 Boot Repair 3. Review the read-only disk map 4. Common actions: - Backup BCD before changes - Scan OS to find Windows installations - BCD Repair / Rebuild BCD / Rebuild EFI as appropriate - Fix MBR / Fix Boot on legacy BIOS systems if applicable Always back up BCD stores before destructive boot repairs. ---"
+    },
+    {
+        "chapter":  "Repair",
+        "heading":  "Storage Recovery",
+        "body":  "What this does: Inspects corrupted, uninitialized, or RAW internal and external drives (and .img disk images) in strictly read-only mode, validates MBR/GPT partition tables and NTFS/exFAT/FAT32/ext4 file systems, captures binary metadata snapshots, creates resumable disk images, performs evidence-backed guided metadata repairs, and extracts recoverable files directly from raw NTFS $MFT records. Available in both Full Windows and WinPE: Accessible via Tools → Repair → Storage Recovery (and cross-linked from S.M.A.R.T. Analyzer and Backup \u0026 Imaging )."
+    },
+    {
+        "chapter":  "Repair",
+        "heading":  "Tabs",
+        "body":  "Tab â€” Purpose 1. Overview \u0026 Findings â€” Executive verdict, hardware/partition/filesystem health badges, and scored findings table 2. Partition Map (MBR / GPT / Lost) â€” Visual raw-sector partition map, Primary vs. Backup GPT CRC32 comparison, and Lost Partition discovery 3. File System Analysis â€” Primary \u0026 Backup Volume Boot Record (VBR) validation, $MFT \u0026 $MFTMirr Record 0 verification, and BitLocker ( -FVE-FS- ) detection 4. Metadata \u0026 Disk Imaging â€” Part A: Capture/verify binary Metadata Snapshots ( manifest.json + .bin regions). Part B: Resumable sector-level .img disk or partition-scoped imager ( Target Scope dropdown) with .cdemap mapfile tracking and 4K bad-sector scraping 5. Recovery Options (Guided Repair Engine) â€” Candidate repair plans with before/after hex previews (Primary/Backup GPT reconstruction, Protective MBR restoration, NTFS VBR restoration, or Lost Partition GPT reconstruction), plus guided Unlock BitLocker Partition using a 48-digit recovery key 6. File Recovery \u0026 Export â€” Read-only NTFS, FAT32 \u0026 exFAT file browser and extractor (resident, contiguous, fragmented, sparse, NTFS $ATTRIBUTE LIST , LZNT1 -compressed, and deleted files; quick-scan or Full $MFT scan toggle + Cancel for scan/export) with SHA-256 export manifests 7. Session Report \u0026 Audit Trail â€” Session audit log, JSON/PDF technician report export, and automatic Dashboard Work Order attachment on Repair, Imaging, File Export, or Report Export"
+    },
+    {
+        "chapter":  "Repair",
+        "heading":  "Typical Workflow",
+        "body":  "1. Select the drive in Target Device (or click Open Disk Image (.img) ) and click Inspect Disk (Read-Only) . 2. Review Overview \u0026 Findings and Recovery Options : - If Primary GPT or Primary NTFS Boot Sector is damaged while the Backup copy is verified intact: Use Tab 5 (Recovery Options) to apply the guided repair (to a .img file, or in-place on a non-system physical disk by typing REPAIR DISK N , which automatically captures a mandatory rollback Metadata Snapshot first). - If $MFT is severely damaged or physical bad sectors are present: Use Tab 4 to create a resumable .img backup or Tab 6 (File Recovery \u0026 Export) to scan $MFT and export recoverable files to a separate healthy drive before reformatting. - If a partition is BitLocker-encrypted: Use the Unlock BitLocker Partition card in Tab 5 (or the prompt in Tab 6 ) to unlock the volume with its 48-digit recovery key before browsing or copying files. ---"
+    },
+    {
+        "chapter":  "Repair",
+        "heading":  "Fast Fixes",
+        "body":  "What this does: Fourteen one-click repairs with automatic Pass/Fail verification — ideal for quick bench fixes on a working Windows session."
+    },
+    {
+        "chapter":  "Repair",
+        "heading":  "Categories",
+        "body":  "Category â€” Examples Networking â€” Reset Winsock, renew IP, disable IPv6 OS â€” Clear event logs Services â€” Enable Windows Update, BITS, Defender Browsers â€” Reset Edge/Chrome, fix browser file associations Performance â€” Disable UI animations, clean Start Menu cache, high performance power plan Note: DNS flush and icon/thumbnail cache clear live in Post-Op Cleanup only (removed from Fast Fixes 2026-06-26)."
+    },
+    {
+        "chapter":  "Repair",
+        "heading":  "Steps",
+        "body":  "1. Sidebar → Fast Fixes 2. Filter by category if needed 3. Click a fix → confirm → wait for Pass or Fail 4. Read the log line if verification fails Tip: Fast Fixes are for live Windows . Most show N/A in WinPE."
+    },
+    {
+        "chapter":  "Maintenance Utilities",
+        "heading":  "Post-Op Cleanup",
+        "body":  "What this does: Post-malware and post-repair cleanup — browser caches, service defaults, file associations, DNS/proxy reset, shell caches, and optional hosts restore."
+    },
+    {
+        "chapter":  "Maintenance Utilities",
+        "heading":  "Tools",
+        "body":  "Tool â€” Use for Browser Cache Clear â€” Edge/Chrome/Firefox disk cache (not cookies/passwords) Restore Default Services â€” Reset critical Windows services to default start types File Association Fix â€” Repair hijacked .exe , .lnk , .bat , .cmd , .com handlers Icon + Thumbnail Cache Clear â€” Fix broken or stale desktop icons and thumbnails DNS Cache Flush â€” Clear resolver cache after DNS hijack or VPN issues Reset Proxy Settings â€” Disable user Internet proxy and reset WinHTTP proxy Restore Hosts File â€” Replace the live Windows hosts file with defaults (backup first; confirmation required ) Restart Explorer â€” Apply shell/cache fixes without a full reboot Note: The Hosts File Check in System Health Check still audits the hosts file; remediation lives here only. Restore Hosts File targets the active %SystemRoot% , clears a read-only attribute when present, and requires elevation to write the protected file. If the operation fails, the result includes the underlying path or permission error instead of only a generic failed-step status."
+    },
+    {
+        "chapter":  "Maintenance Utilities",
+        "heading":  "Steps",
+        "body":  "1. Sidebar → Post-Op Cleanup 2. Click Run on each tool you need (eight tools; no single Run All button) 3. Approve UAC if prompted (services, associations, and hosts restore need elevation on live Windows) ---"
+    },
+    {
+        "chapter":  "Maintenance Utilities",
+        "heading":  "Backup \u0026 Imaging",
+        "body":  "What this does: Copies files and folders with Robocopy (mirror or backup mode with optional dry run) and provides direct access to Storage Recovery \u0026 Raw Metadata Snapshot for sector-level disk imaging and raw partition/file recovery."
+    },
+    {
+        "chapter":  "Maintenance Utilities",
+        "heading":  "Steps",
+        "body":  "1. Sidebar → Backup \u0026 Imaging 2. Click Robocopy Backup to mirror or back up mounted folders, or click Storage Recovery \u0026 Raw Metadata Snapshot to capture binary GPT/MBR/VBR snapshots, create a resumable .img disk image ( .cdemap ), or extract files from an unmounted/ RAW NTFS drive 3. Set source, destination, mirror mode, and dry-run if testing 4. Run and review the log summary Tip: Use File Manager → Shadow Copies (full Windows) to browse previous versions read-only before backup decisions. ---"
+    },
+    {
+        "chapter":  "Maintenance Utilities",
+        "heading":  "Startup Manager",
+        "body":  "What this does: Lists and controls programs that start with Windows — Run keys (including GPO policies), startup folders, MSIX startup tasks (Store apps such as Teams), scheduled logon/boot tasks , services, drivers, browser extensions, and Winlogon entries. CDE aligns enable/disable behavior with Task Manager via the StartupApproved registry hive where Windows uses it."
+    },
+    {
+        "chapter":  "Maintenance Utilities",
+        "heading":  "Tabs",
+        "body":  "Tab â€” Use for User logon â€” Run keys, GPO Run keys, startup folders, MSIX tasks, Userinit/Shell reset when hijacked Drivers â€” Boot-start drivers Extensions â€” Browser extensions and legacy BHO entries Scheduled tasks â€” All Windows scheduled tasks (startup, time/daily, idle, and event triggers) Services â€” Review service risk, filter suspicious services, change startup type, start/stop/restart, and delete eligible services"
+    },
+    {
+        "chapter":  "Maintenance Utilities",
+        "heading":  "Persistence types (User logon \u0026 Scheduled tasks)",
+        "body":  "Source â€” Notes Run / RunOnce â€” HKLM and HKCU; CDE moves disabled values to AutorunsDisabled and syncs StartupApproved GPO Run â€” Policies\\Explorer\\Run — listed and managed like standard Run keys Startup folder â€” Active folder vs CDE\\DisabledStartup ; StartupApproved synced for Task Manager parity MSIX startup task â€” Per-package tasks under AppModel (e.g. Teams, Copilot); disable via package State DWORD. CDE resolves the startup executable from the Appx manifest ( windows.startupTask TaskId ) and checks Authenticode when the file is accessible. If WindowsApps blocks direct file access, Signed shows Package (Publisher) instead of Not found . Scheduled task (Scheduled tasks tab) â€” Lists all scheduled tasks across startup, time/daily, idle, and event triggers. Non-Microsoft tasks can be Enabled, Disabled, or Deleted (unregistered). \\Microsoft\\ tasks are hidden by default (checkbox: Include Microsoft/Windows tasks on the Scheduled tasks tab); when shown, core \\Microsoft\\Windows\\ OS tasks are read-only, while Microsoft application tasks outside \\Microsoft\\Windows\\ (e.g. Visual Studio/Office/Edge) can be Enabled/Disabled (delete remains blocked). When the same app appears through more than one mechanism, the RELATED column and analysis tooltip warn you (e.g. Teams via MSIX task and a Run key)."
+    },
+    {
+        "chapter":  "Maintenance Utilities",
+        "heading":  "Right-click actions",
+        "body":  "Right-click a row for technician jump tools (Enable / Disable / Delete stay on the row buttons only): Action â€” Use for Open target folder â€” Explorer select on the resolved target (prefers -File scripts over powershell.exe ) Copy target file path / command line â€” Paste into notes or another tool Delete target file... â€” Remove a leftover dropper under ProgramData / AppData / Temp / Public (not OS install paths). Does not remove the autorun itself Scan with CST â€” Startup-entry scan: multi-target file CustomScan + command-line LOLBin analysis + persistence correlation; result dialog shows File / Command line / Persistence verdicts Copy registry path / Open in Registry Editor â€” When the entry has a registry location Show entry details â€” Full name, source, risk, analysis, command line, resolved target , related Open Malware Cleanup / Process Analyzer / File Manager â€” Jump to related workflows When you Delete a Run/Startup/ non-Microsoft scheduled task entry whose target still exists in a remediable path (e.g. ProgramData\\VendorCache\\... ), CDE asks whether to also delete that target file (and empty parent folders). Prefer Yes for leftover malware droppers after clearing persistence."
+    },
+    {
+        "chapter":  "Maintenance Utilities",
+        "heading":  "Services risk and delete",
+        "body":  "The Services tab assigns a RISK level and analysis from the service image path, signature/publisher, launcher usage, missing or risky locations, remote-access naming, and other persistence indicators. Suspicious only applies to this tab and shows only services that match those service-specific heuristics. Eligible suspicious or unprotected third-party services show Delete on the row and right-click menu. Delete asks for confirmation, stops the service when necessary, and permanently removes its Windows service registration. It does not delete the service executable . CDE does not offer service Delete for Windows service hosts ( svchost.exe / services.exe ), protected Windows services, kernel or driver services, ordinary services whose binary is under the Windows folder, or offline Windows sessions. Manage drivers from the Drivers tab. Services also offer the same file/CST/copy/details jumps as other rows, plus Copy service name . Tip: Use System Health Check → Scheduled Tasks (security audit) to review non-Microsoft scheduled tasks for persistence risk. Flagged rows include a Review Reason ; COM-only actions show the resolved handler path (not “unknown action”). Microsoft-signed tasks under AppData (e.g. OneDrive) are not flagged solely for path location. The default Startup Manager view focuses on user-facing startup mechanisms like Task Manager."
+    },
+    {
+        "chapter":  "Maintenance Utilities",
+        "heading":  "Winlogon reset",
+        "body":  "If Userinit or Shell values were changed by malware, they appear highlighted. Use Reset to restore Windows defaults (backup created automatically). Undo restores the previous value if reset was wrong."
+    },
+    {
+        "chapter":  "Maintenance Utilities",
+        "heading":  "Hijack \u0026 Scam Repair integration",
+        "body":  "- Suspicious only filter — shows startup entries that match hijack-scanner heuristics and Services that match service-specific risk heuristics - Manage from a hijack finding opens Startup Manager with this filter enabled - Review-only startup findings in Hijack \u0026 Scam Repair should be disabled or deleted here rather than via Repair Selected ---"
+    },
+    {
+        "chapter":  "Maintenance Utilities",
+        "heading":  "File Manager",
+        "body":  "What this does: Browse drives and folders in a split-pane layout — useful for copying logs, pulling user data, or inspecting offline OS files."
+    },
+    {
+        "chapter":  "Maintenance Utilities",
+        "heading":  "Steps",
+        "body":  "1. Sidebar → File Manager 2. Expand Computer → select a drive or shadow copy 3. The right pane shows folder contents 4. Use checkboxes to select multiple files or folders for batch copy, move, or delete 5. Right-click for Open, Cut/Copy/Paste, Rename, Delete, Properties, Show in Explorer, Scan with CST , or New folder 6. Scan with CST — right-click a file or folder (or multi-select) to run a Core Security Tool CustomScan on those paths. Empty area of the pane: Scan this folder with CST scans the current folder. Results open in CST Scan Results (live progress → findings). Archive threats: select the parent .zip / .jar row to quarantine/remove; inner entry rows are review-only. The directories pane starts empty until you select a location. Note: Junction/reparse-point folders (e.g. C:\\ProgramData\\Application Data ) are hidden to prevent infinite navigation loops. Folder size calculations skip the same paths. At drive roots (and under WinPE X:\\ ), folder sizes stay as ... so the GUI does not recurse huge trees — open a subfolder to size its children. Offline OS / Users / Toolkit shortcuts are not shown; use the lettered drive entries instead. ---"
+    },
+    {
+        "chapter":  "Maintenance Utilities",
+        "heading":  "Process Analyzer",
+        "body":  "What this does: Live process triage on the running system — CPU and RAM usage, image path, risk heuristics, network activity, and a detail pane for command line, session, parent chain, loaded modules, module anomalies, connections, and file hash. Use during malware investigations or when System Health Check flags high CPU or memory."
+    },
+    {
+        "chapter":  "Maintenance Utilities",
+        "heading":  "Main controls",
+        "body":  "Control â€” Use for Refresh â€” Reload the process list Pause / Resume refresh â€” Stop or resume auto-refresh (default ~10s) Freeze â€” Hold the current snapshot while you inspect rows Investigation ON â€” 3-second refresh; highlights processes that started after you enabled the mode. The button label shows when investigation is active (no separate status banner in the toolbar). Open Report â€” Open the operator PDF for the current filtered process snapshot ( Logs\\ ) Terminate â€” End the selected process (use with care)"
+    },
+    {
+        "chapter":  "Maintenance Utilities",
+        "heading":  "Filters and views",
+        "body":  "- Search box — filter by name, path, company, PID, or risk flags - Preset dropdown — e.g. high CPU (≥10%), high RAM (≥500 MB), unsigned (with Deep scan ), suspicious path, in startup, New since investigation - Tree view — parent/child process tree - Deep scan (signatures) — Authenticode check on image paths (slower refresh)"
+    },
+    {
+        "chapter":  "Maintenance Utilities",
+        "heading":  "Detail pane (select a row)",
+        "body":  "Shows command line, parent PID, session (0 = services/system; 1+ = user desktop), start time, signature, RAM, parent chain, top loaded modules, SHA256, and: - Network connections — protocol, local/remote endpoints, state, and owning PID when available - Module anomalies — loaded-module conditions that merit review - Risk flags — credential-access, injection, miner, suspicious command-line/path, and related indicators; these are triage signals, not automatic proof of malware Action buttons: Button â€” Action Open location â€” Open the process image folder in Explorer Copy path â€” Copy image path to clipboard CST scan file â€” Run Core Security Tool against the selected executable only; results open in a structured dialog Startup Manager â€” Jump to Startup Manager Malware Cleanup â€” Jump to Malware Cleanup Note: Many Windows services legitimately show Session: 0 and an empty command line. Interactive apps such as explorer or your browser should show Session: 1 (or higher on RDP) and a populated command line. Tip — svchost rows: Use the detail pane Command line to see the -k service group and -s service name (e.g. -k netsvcs -s wuauserv ). The Services (svchost) list names hosted services when available. Session 0 and C:\\Windows\\System32\\svchost.exe without -s usually indicate a shared service host, not a standalone app."
+    },
+    {
+        "chapter":  "Maintenance Utilities",
+        "heading":  "From System Health Check",
+        "body":  "When CPU or RAM checks warn or fail, use the recommendation link Process Analyzer (high CPU) or (high RAM) to open this view with the matching filter already applied. ---"
+    },
+    {
+        "chapter":  "Maintenance Utilities",
+        "heading":  "Temp File Cleaner",
+        "body":  "What this does: Finds temporary files across user profiles and system temp locations, grouped by folder, for safe cleanup. 1. Choose drive scope 2. Scan 3. Review sizes and select folders 4. Clean selected items"
+    },
+    {
+        "chapter":  "Maintenance Utilities",
+        "heading":  "Completion status",
+        "body":  "A successful clean may still leave some files behind when another process has them open — this is normal on a running system. CDE treats these as skipped (in use) , not failures: - Files reported as being used by another process - Files where delete returns access denied (common for VBCSCompiler / Roslyn analyzer DLLs while an IDE or dotnet build is active) When only these expected skips occur, the workflow reports Completed / Pass — not a warning. The summary may note how many items were skipped (for example, In-use: 5 ). Genuine delete errors (unexpected I/O problems) still show as warnings. Tip: Close heavy build tools or reboot before cleaning if you want the temp folder as empty as possible."
+    },
+    {
+        "chapter":  "Maintenance Utilities",
+        "heading":  "Uninstall Manager",
+        "body":  "What this does: Lists installed programs from registry uninstall keys. Run a preferred uninstaller or force-remove broken ARP entries. Uninstall: Prefers QuietUninstallString when present; otherwise normalizes MSI product codes to msiexec /x {GUID} /qn ; otherwise runs UninstallString . After the uninstaller exits, CDE checks whether the ARP key and install folder remain and can offer safe leftover-folder cleanup (Program Files / ProgramData only). Force Remove: Deletes the uninstall registry (ARP) key so the entry disappears from Programs and Features. Optionally deletes the recorded install folder, then offers a confirmed leftover-folder scan. This is not a full product wipe by itself — use it for broken or spoofed entries when no real uninstaller exists."
+    },
+    {
+        "chapter":  "Tools Library Settings",
+        "heading":  "Tools Library",
+        "body":  "What this does: Launches onboard boot tools, portable apps, and special CDE workflows from a catalog."
+    },
+    {
+        "chapter":  "Tools Library Settings",
+        "heading":  "Common entries",
+        "body":  "Category â€” Tool â€” Notes Boot Environment â€” Core Hardware Utility â€” rEFInd loads CHUPrep.efi , which chainloads CoreDiag.efi Boot Environment â€” Windows Memory Diagnostic â€” Memory test EFI payload Recovery \u0026 Network â€” Firefox ESR â€” Portable browser (Ethernet in WinPE) Account Recovery â€” Enable Offline Administrator â€” WinPE + offline OS only Account Recovery â€” Disable Offline Administrator â€” Reverses offline admin enable"
+    },
+    {
+        "chapter":  "Tools Library Settings",
+        "heading":  "Steps — boot tool",
+        "body":  "1. Sidebar → Tools Library 2. Find the tool card 3. Click Launch or Run WinPE only: Account recovery tools require boot menu option 2 and a detected Windows installation. ---"
+    },
+    {
+        "chapter":  "Tools Library Settings",
+        "heading":  "Settings",
+        "body":  "What this does: Toolkit preferences, power actions, log cleanup, and this user guide."
+    },
+    {
+        "chapter":  "Tools Library Settings",
+        "heading":  "About",
+        "body":  "Shows CDE version information."
+    },
+    {
+        "chapter":  "Tools Library Settings",
+        "heading":  "Appearance",
+        "body":  "CDE defaults to Dark Theme out of the box for optimal bench readability and low-glare technician workflows. You can switch between Dark Theme and Light Theme at any time using the radio buttons in Settings. The selected theme applies immediately across all views and persists across restarts in CDE\\Runtime\\theme.txt (with a local %LOCALAPPDATA%\\CoreDiagnosticEngine\\theme.txt fallback when running from read-only media; preserved across WinPE boot and offline-OS session transitions)."
+    },
+    {
+        "chapter":  "Tools Library Settings",
+        "heading":  "Power (WinPE)",
+        "body":  "Button â€” Action Unmount OS â€” Unloads offline registry hives without rebooting Reboot Windows â€” Unloads hives then reboots the PC Use Unmount OS before removing the USB if you loaded an offline OS and want to return to the boot menu without restarting."
+    },
+    {
+        "chapter":  "Tools Library Settings",
+        "heading":  "Diagnostic logs",
+        "body":  "Clear Test \u0026 Scan Logs removes: - EFI\\CoreDiag\\Logs — CHU UEFI logs - EFI\\CoreDiag\\Results — CHU JSON results - Logs\\ — operator PDF deliverables - CDE\\Runtime\\Data\\ — internal workflow/scan/CST JSON and PowerShell session logs Work order case JSON under CDE\\Runtime\\WorkOrders\\ is not removed here. Use Dashboard → Recent work orders → Clear Recent to delete saved case records (closed-case PDFs in WorkOrders\\ are kept). Confirm before deleting — this cannot be undone."
+    },
+    {
+        "chapter":  "Tools Library Settings",
+        "heading":  "Help",
+        "body":  "Open User Guide opens this PDF from CDE User Guide.pdf in the toolkit root (or fallback HALP\\CDE User Guide.pdf ) on the toolkit media. ---"
+    },
+    {
+        "chapter":  "Tools Library Settings",
+        "heading":  "Launching CDE on full Windows",
+        "body":  "Outside WinPE, run the canonical launcher: Toolkit\\CDE.exe CDE.exe sets TOOLKIT ROOT and starts the graphical toolkit. Always approve the administrator prompt."
+    },
+    {
+        "chapter":  "Understanding Reports",
+        "heading":  "Where reports are saved",
+        "body":  "CDE separates operator deliverables from internal app data : Location â€” Contents Logs\\ â€” PDF only — printable reports for customers and case files CDE\\Runtime\\Data\\workflows\\ â€” Internal workflow JSON (step details, health summaries, structured findings and actions) CDE\\Runtime\\Data\\baselines\\ â€” Per-machine Health/SMART baseline snapshots for cross-run deltas CDE\\Runtime\\Data\\scans\\ â€” Internal JSON for Hijack \u0026 Scam Repair and Process Analyzer snapshots CDE\\Runtime\\Data\\cst\\ â€” Internal CST scan JSON, plus correlation artifacts such as CST BehaviorTelemetry and CST NetworkSnapshot CDE\\Runtime\\Data\\sessions\\ â€” PowerShell session .log files (not written to Logs\\ ) CHU pre-boot tests write separately to EFI\\CoreDiag\\Logs and EFI\\CoreDiag\\Results . Logs are opened early in boot (before the CHU UI initializes) when the CDEDATA volume is writable. When a workflow or scan finishes, CDE generates the internal JSON first, then builds the matching PDF under Logs\\ with the same base filename."
+    },
+    {
+        "chapter":  "Understanding Reports",
+        "heading":  "Opening reports",
+        "body":  "After a workflow or scan finishes, use Open Report in the tool, workflow window, or case timeline. CDE opens the PDF from Logs\\ through Windows Explorer (works when CDE is elevated). Tool â€” Where to open Workflow execution window â€” Open Report (Artifacts panel) — shown for OS Repair, Malware Cleanup, Post-Op Cleanup, Fast Fixes, Temp File Cleaner, Backup \u0026 Imaging, and similar workflow tools System Health Check â€” Open Report on the results screen Hijack \u0026 Scam Repair â€” Open Report after a scan Process Analyzer â€” Open Report after processes are loaded S.M.A.R.T. Analyzer â€” Open Report after a scan CST Scan Results â€” Open Report when live CST results finish (Malware Cleanup / File Manager / Startup Manager / Process Analyzer / Core Security Tool) Diag \u0026 Repair â€” Dashboard → Case timeline → Open Report when a work order is active, or open the matching .pdf in Logs\\ (no in-view button; live progress stays on the Diag screen) Disk \u0026 Boot Repair â€” Dashboard → Case timeline → Open Report , or browse Logs\\ There is no Save report or Open HTML button in the GUI — operators use the PDF in Logs\\ . Internal JSON under CDE\\Runtime\\Data\\ is cleared with Settings → Clear Test \u0026 Scan Logs ; work order case JSON is cleared separately with Dashboard → Clear Recent ."
+    },
+    {
+        "chapter":  "Understanding Reports",
+        "heading":  "What PDF reports contain",
+        "body":  "- Workflow name and timestamp - Overall health summary ( Healthy / HealthyWithNotes / Warning / Critical when present; otherwise Pass / Warn / Fail counts) - Step-by-step results in plain language - System Health PDFs label each check using friendly names from the health catalog - System Health findings include Finding, Impact, Severity, evidence-quality Classification, deterministic Confidence (0–100 match score), Evidence, and Recommendations when available - System Health keeps detailed legacy output (adapter/device/service/event inventories) alongside the scored findings; older text-only reports still use the legacy formatter - Actionable findings are those classified as Confirmed fault, Corroborated suspect, or Single signal (Warn/Fail). Inventory, Expected limitation, and Incomplete stay in verified/detail views - Hijack \u0026 Scam Repair and Process Analyzer PDFs use a findings/process table layout (landscape) suitable for bench notes - CST PDFs retain primary findings and review-only suppressed audit rows. In the live CST window, suppressed rows are collapsed under Suppressed audit Findings until expanded"
+    },
+    {
+        "chapter":  "Understanding Reports",
+        "heading":  "Work orders and logging",
+        "body":  "When a work order is active on the Dashboard, runs are appended to that case: Event kind â€” Typical source Workflow â€” Malware Cleanup, OS Repair, Diag \u0026 Repair, Post-Op Cleanup, Temp File Cleaner, Fast Fixes, etc. ChuPreBoot â€” Refresh on CHU Pre-Boot Results (once per JSON file) CstScan â€” Process Analyzer CST scan file Each run may store paths to internal JSON and the operator PDF. The Dashboard Case timeline and work order detail window provide Open Report when the PDF still exists on disk. Use consistent case IDs for shop billing and revisit history on the USB."
+    },
+    {
+        "chapter":  "Understanding Reports",
+        "heading":  "Clearing old reports",
+        "body":  "Before a new customer job on a shared USB: 1. Sidebar → Settings 2. Clear Test \u0026 Scan Logs 3. Confirm deletion This removes CHU EFI\\CoreDiag\\Logs and Results , operator PDFs in Logs\\ , and internal data under CDE\\Runtime\\Data\\ (workflows, scans, CST, session logs). To clear saved work order case records (not the closed-case PDFs), use Dashboard → Recent work orders → Clear Recent . Locked files (active scan still running) may fail to delete — wait for the workflow to finish and try again."
+    },
+    {
+        "chapter":  "Reference",
+        "heading":  "Sidebar map",
+        "body":  "Section â€” Items MAIN â€” Dashboard, System Health Check, S.M.A.R.T. Analyzer, Diag \u0026 Repair, CHU Pre-Boot Results REPAIR â€” OS Repair, Malware Cleanup, Hijack \u0026 Scam Repair , Disk \u0026 Boot Repair, Storage Recovery MAINTENANCE â€” Backup \u0026 Imaging, Post-Op Cleanup UTILITIES â€” Tools Library, File Manager, Startup Manager, Process Analyzer, Temp File Cleaner, Uninstall Manager, Fast Fixes, Settings"
+    },
+    {
+        "chapter":  "Reference",
+        "heading":  "WinPE capability matrix",
+        "body":  "Feature â€” WinPE (no offline) â€” WinPE + offline OS â€” Full Windows System Health Check â€” Partial â€” Most audits â€” Full Malware Cleanup (CST) â€” Limited â€” Full offline scan â€” Full live scan Defender scan â€” N/A â€” N/A â€” Yes OS Repair SFC â€” DISM path â€” Offline DISM â€” Online SFC Disk \u0026 Boot Repair â€” Yes â€” Yes â€” Gated off Storage Recovery â€” Yes â€” Yes â€” Yes Fast Fixes â€” Mostly N/A â€” Mostly N/A â€” Full File Manager shadow copies â€” No â€” Drive browse â€” Yes Account recovery tools â€” No â€” Yes â€” N/A"
+    },
+    {
+        "chapter":  "Reference",
+        "heading":  "Glossary",
+        "body":  "Term â€” Meaning BCD â€” Boot Configuration Data — Windows boot settings database CHU â€” Core Hardware Utility — UEFI pre-boot hardware diagnostics ( CHUPrep.efi → CoreDiag.efi from rEFInd) CdeCpuSimdCli â€” Small .NET helper beside published ToolkitGUI.exe ; runs real CPU SIMD tests when CDE uses PowerShell 5.1 CdeGpuDiagCli â€” Self-contained .NET helper beside published ToolkitGUI.exe ; runs System Health GPU probe/functional tests with environment-aware N/A results CdeRecovery.Core â€” Native .NET storage recovery engine powering Storage Recovery (raw sector MBR/GPT/VBR/MFT diagnostics, binary metadata snapshots, guided repairs, resumable .cdemap disk imaging, and NTFS file extraction) CST â€” Core Security Tool — CDE malware scan engine DISM â€” Deployment Image Servicing and Management — repairs Windows component store Hive â€” A registry database file loaded offline in WinPE (e.g. customer\u0027s SOFTWARE) Offline OS â€” Customer\u0027s Windows installation accessed from WinPE without booting it normally rEFInd â€” UEFI boot menu on the CDE USB SFC â€” System File Checker — verifies and repairs protected Windows files SMART â€” Self-Monitoring Analysis and Reporting Technology — disk health data Testable drive â€” Fixed non-removable physical disk eligible for Diag \u0026 Repair storage tests, S.M.A.R.T. Analyzer, and CHU storage catalog runs (USB flash and memory cards excluded) WinPE â€” Windows Preinstallation Environment — minimal Windows for recovery WinPE startup log â€” CDE\\Runtime\\winpe startup.log — boot menu → main window handoff trace (also X:\\winpe startup.log in PE) Work order â€” Case record on Dashboard tying jobs to a client; internal JSON under CDE\\Runtime\\WorkOrders\\ ; closed-case PDF under Toolkit\\WorkOrders\\ Clear Recent â€” Dashboard control that deletes saved work order JSON in CDE\\Runtime\\WorkOrders\\ (not operator PDFs) EventKind â€” Work-order run label: Workflow , ChuPreBoot , CstScan , or FastFix GuidanceContext â€” Work-order field storing last symptom id and health preset ( Config\\SymptomFlows.json ) Suggested path â€” Dashboard highlight under What are you seeing? — inferred from notes or set by symptom click"
+    },
+    {
+        "chapter":  "Reference",
+        "heading":  "Troubleshooting CDE",
+        "body":  "Problem â€” Try Boot menu closes but no main CDE window (text recovery menu) â€” Sync latest CDE\\ToolkitGUI\\bin\\Release\\net8.0-windows\\ via Publish-ToolkitGUI.ps1 + SyncUSB.bat ; read CDE\\Runtime\\winpe startup.log on USB WinPE window maximize crashes to recovery menu â€” Fixed 2026-07-03 — update GUI payload on USB; same publish/sync path Offline OS not detected â€” Boot menu option 2; check disk cables; load storage drivers if needed CST finds no targets â€” Confirm offline Windows loaded; pick correct drive letter PDF won\u0027t open â€” Install a PDF viewer; check Logs folder for the .pdf file CHU results empty â€” Run CHU from rEFInd first; click Refresh in CHU Pre-Boot Results Boot USB not in storage tests â€” Expected — removable media (including CDE USB) is excluded from Diag \u0026 Repair, S.M.A.R.T., and CHU storage enumeration Storage tests fail with no drives â€” Machine may have only removable media visible; attach or select a fixed internal/external HDD Boot repair greyed out â€” Boot from USB (WinPE) — not available on live Windows desktop DISM Warn 0x800f081f â€” Mount matching Windows ISO; rerun DISM and browse to sources\\install.wim , or run Windows Update Repair first User guide missing â€” Re-run toolkit publish; confirm CDE User Guide.pdf (or HALP\\CDE User Guide.pdf ) is on USB GPU Functional Tests unavailable â€” Confirm CdeGpuDiagCli.exe is beside the published ToolkitGUI.exe ; republish the toolkit. WinPE/RDP/basic-display/API limitations may legitimately report N/A Workflow failed after success (exit code 1) â€” If clean/report looked OK but GUI shows errors, check CDE\\Runtime\\Data\\workflows\\ for internal JSON or Logs\\ for the PDF; update toolkit scripts ( WorkOrder.ps1 fix 2026-06-26). Re-run the workflow Temp cleaner many \"access denied\" warns â€” Normal for files locked by running apps (IDEs, compilers); review freed space in the summary DNS flush / proxy reset / icon cache â€” Use Post-Op Cleanup (removed from Fast Fixes and OS Repair network reset)"
+    },
+    {
+        "chapter":  "Reference",
+        "heading":  "Document information",
+        "body":  "- Product: Core Diagnostic Engine (CDE) - Launcher: Toolkit\\CDE.exe - User guide path: Toolkit\\CDE User Guide.pdf (and Toolkit\\HALP\\CDE User Guide.pdf ) - Regenerate guide: run Toolkit\\App\\Publish-ToolkitGUI.ps1 (canonical publish)"
+    }
+]

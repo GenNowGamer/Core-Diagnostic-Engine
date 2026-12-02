@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using ToolkitGUI.Models;
+using ToolkitGUI.Models.Assistant;
 using ToolkitGUI.ViewModels;
 
 namespace ToolkitGUI.Views
@@ -15,6 +16,9 @@ namespace ToolkitGUI.Views
 
         private void OnLoaded(object sender, RoutedEventArgs e)
         {
+            if (DataContext is IAssistantContextProvider provider)
+                AssistantDrawer.BindContext(provider);
+
             if (Vm?.IsWinPeAvailable == true && Vm.RefreshCommand.CanExecute(null))
                 Vm.RefreshCommand.Execute(null);
         }
@@ -40,5 +44,7 @@ namespace ToolkitGUI.Views
         {
             Vm?.NotifyBackupSelectionChanged();
         }
+
+        private void AskAssistant_Click(object sender, RoutedEventArgs e) => AssistantDrawer.Toggle();
     }
 }

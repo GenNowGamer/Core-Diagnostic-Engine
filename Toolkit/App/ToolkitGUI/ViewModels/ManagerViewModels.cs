@@ -16,13 +16,14 @@ using System.Windows.Media;
 using Microsoft.Win32;
 using Newtonsoft.Json;
 using ToolkitGUI.Models;
+using ToolkitGUI.Models.Assistant;
 using ToolkitGUI.Services;
 
 namespace ToolkitGUI.ViewModels
 {
     // ─── Startup Manager ─────────────────────────────────────────────────────────
 
-    public class StartupManagerViewModel : INotifyPropertyChanged
+    public class StartupManagerViewModel : INotifyPropertyChanged, IAssistantContextProvider
     {
         public const string TabStartupItems = "StartupItems";
         public const string TabDrivers = "Drivers";
@@ -1439,6 +1440,122 @@ namespace ToolkitGUI.ViewModels
 
         private static string WorkflowViewModelBase_GetScriptPath(string name) =>
             WorkflowViewModelBase.GetScriptPath(name);
+
+        // ─── Built-in Assistant Context ──────────────────────────────────────────
+
+        public string ToolId => "StartupManager";
+        public string ToolDisplayName => "Startup Manager";
+
+        public IReadOnlyList<string> QuickPrompts { get; } = new[]
+        {
+            "Are checked items safe to disable?",
+            "Explain checked items",
+            "How does Startup Manager work?",
+            "What does Suspicious mean?"
+        };
+
+        public event EventHandler? ContextChanged;
+
+        public void NotifyAssistantContextChanged() => ContextChanged?.Invoke(this, EventArgs.Empty);
+
+        public IReadOnlyList<AssistantContextItem> GetCheckedItems()
+        {
+            var items = new List<AssistantContextItem>();
+
+            foreach (var entry in FilteredEntries.Where(e => e.IsAssistantSelected))
+            {
+                items.Add(ToStartupContextItem(entry));
+            }
+
+            foreach (var svc in FilteredServices.Where(s => s.IsAssistantSelected))
+            {
+                items.Add(ToServiceContextItem(svc));
+            }
+
+            return items;
+        }
+
+        public IReadOnlyList<AssistantContextItem> GetAllItems()
+        {
+            if (ActiveTab == TabServices)
+                return FilteredServices.Select(ToServiceContextItem).ToList();
+
+            return FilteredEntries.Select(ToStartupContextItem).ToList();
+        }
+
+        private AssistantContextItem ToStartupContextItem(StartupEntry entry) => new()
+        {
+            ToolId = ToolId,
+            ItemType = nameof(StartupEntry),
+            Title = entry.Name,
+            Subtitle = entry.FilePath,
+            SourceObject = entry,
+            Metadata = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["Publisher"] = entry.Publisher,
+                ["Signed"] = entry.SignedDisplay,
+                ["Source"] = entry.SourceGroup,
+                ["Risk"] = entry.RiskLevel
+            }
+        };
+
+        private AssistantContextItem ToServiceContextItem(ServiceEntry svc) => new()
+        {
+            ToolId = ToolId,
+            ItemType = nameof(ServiceEntry),
+            Title = string.IsNullOrWhiteSpace(svc.DisplayName) ? svc.ServiceName : svc.DisplayName,
+            Subtitle = svc.FilePath,
+            SourceObject = svc,
+            Metadata = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["ServiceName"] = svc.ServiceName,
+                ["StartupType"] = svc.StartupType,
+                ["Signed"] = svc.SignedDisplay,
+                ["Risk"] = svc.RiskLevel
+            }
+        };
+
+        public IReadOnlyList<AssistantContextItem> FindItemsByName(string query)
+        {
+            if (string.IsNullOrWhiteSpace(query))
+                return Array.Empty<AssistantContextItem>();
+
+            var matches = new List<AssistantContextItem>();
+
+            foreach (var entry in StartupEntries)
+            {
+                if ((!string.IsNullOrWhiteSpace(entry.Name) && query.Contains(entry.Name, StringComparison.OrdinalIgnoreCase))
+                    || (!string.IsNullOrWhiteSpace(entry.ValueName) && query.Contains(entry.ValueName, StringComparison.OrdinalIgnoreCase)))
+                {
+                    matches.Add(new AssistantContextItem
+                    {
+                        ToolId = ToolId,
+                        ItemType = nameof(StartupEntry),
+                        Title = entry.Name,
+                        Subtitle = entry.FilePath,
+                        SourceObject = entry
+                    });
+                }
+            }
+
+            foreach (var svc in Services)
+            {
+                if ((!string.IsNullOrWhiteSpace(svc.ServiceName) && query.Contains(svc.ServiceName, StringComparison.OrdinalIgnoreCase))
+                    || (!string.IsNullOrWhiteSpace(svc.DisplayName) && query.Contains(svc.DisplayName, StringComparison.OrdinalIgnoreCase)))
+                {
+                    matches.Add(new AssistantContextItem
+                    {
+                        ToolId = ToolId,
+                        ItemType = nameof(ServiceEntry),
+                        Title = string.IsNullOrWhiteSpace(svc.DisplayName) ? svc.ServiceName : svc.DisplayName,
+                        Subtitle = svc.FilePath,
+                        SourceObject = svc
+                    });
+                }
+            }
+
+            return matches;
+        }
     }
 
     // ─── Temp File Cleaner ───────────────────────────────────────────────────────
@@ -1883,7 +2000,7 @@ namespace ToolkitGUI.ViewModels
 
     // ─── Uninstall Manager ───────────────────────────────────────────────────────
 
-    public class UninstallManagerViewModel : INotifyPropertyChanged
+    public class UninstallManagerViewModel : INotifyPropertyChanged, IAssistantContextProvider
     {
         private bool _isLoading;
         private bool _isMutating;
@@ -2302,6 +2419,66 @@ namespace ToolkitGUI.ViewModels
         public event PropertyChangedEventHandler? PropertyChanged;
         protected void OnPropertyChanged([CallerMemberName] string? n = null)
             => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(n));
+
+        // ─── Built-in Assistant Context ──────────────────────────────────────────
+
+        public string ToolId => "UninstallManager";
+        public string ToolDisplayName => "Uninstall Manager";
+
+        public IReadOnlyList<string> QuickPrompts { get; } = new[]
+        {
+            "Are checked programs safe to uninstall?",
+            "Explain checked programs",
+            "How does Uninstall Manager work?",
+            "When should I use Force Remove?"
+        };
+
+        public event EventHandler? ContextChanged;
+
+        public void NotifyAssistantContextChanged() => ContextChanged?.Invoke(this, EventArgs.Empty);
+
+        public IReadOnlyList<AssistantContextItem> GetCheckedItems()
+        {
+            return FilteredPrograms
+                .Where(p => p.IsAssistantSelected)
+                .Select(ToAssistantContextItem)
+                .ToList();
+        }
+
+        public IReadOnlyList<AssistantContextItem> GetAllItems()
+        {
+            return FilteredPrograms
+                .Select(ToAssistantContextItem)
+                .ToList();
+        }
+
+        public IReadOnlyList<AssistantContextItem> FindItemsByName(string query)
+        {
+            if (string.IsNullOrWhiteSpace(query))
+                return Array.Empty<AssistantContextItem>();
+
+            return Programs
+                .Where(p => !string.IsNullOrWhiteSpace(p.Name)
+                         && query.Contains(p.Name, StringComparison.OrdinalIgnoreCase))
+                .Select(ToAssistantContextItem)
+                .ToList();
+        }
+
+        private AssistantContextItem ToAssistantContextItem(InstalledProgram p) => new()
+        {
+            ToolId = ToolId,
+            ItemType = "InstalledProgram",
+            Title = p.Name,
+            Subtitle = p.Publisher,
+            SourceObject = p,
+            Metadata = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["Name"] = p.Name,
+                ["Publisher"] = p.Publisher,
+                ["Version"] = p.Version,
+                ["InstallDate"] = p.InstallDate
+            }
+        };
     }
 
     // ─── Fast Fixes ──────────────────────────────────────────────────────────────

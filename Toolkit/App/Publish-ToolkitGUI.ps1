@@ -86,6 +86,11 @@ if (Test-Path -LiteralPath $expectedGuiPayload) {
     $beforeLength = $beforeExe.Length
 }
 
+$assistantKbScript = Join-Path $PSScriptRoot 'Build-AssistantKnowledgeBase.ps1'
+if (Test-Path -LiteralPath $assistantKbScript) {
+    & $assistantKbScript -ToolkitRoot $toolkitRoot
+}
+
 $publishArgs = @(
     'publish',
     $projectPath,
