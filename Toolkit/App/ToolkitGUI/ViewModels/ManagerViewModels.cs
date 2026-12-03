@@ -1777,6 +1777,11 @@ namespace ToolkitGUI.ViewModels
                                     IsParent     = false,
                                     IsSelected   = false
                                 };
+                                child.PropertyChanged += (_, ev) =>
+                                {
+                                    if (ev.PropertyName == nameof(TempFolderNode.IsSelected))
+                                        NotifyAssistantContextChanged();
+                                };
                                 parent.Children.Add(child);
                             }
 
@@ -1788,6 +1793,7 @@ namespace ToolkitGUI.ViewModels
                 var allLeaves  = Folders.SelectMany(p => p.Children).ToList();
                 var totalBytes = allLeaves.Sum(f => f.Bytes);
                 ScanStatusText = $"{allLeaves.Count} locations found  |  {SizeDisplayFormatter.FormatBytes(totalBytes)} total";
+                NotifyAssistantContextChanged();
             }
             catch (Exception ex) { ScanStatusText = $"Error: {ex.Message}"; }
             finally
@@ -1944,6 +1950,155 @@ namespace ToolkitGUI.ViewModels
             var summaryFallback = !string.IsNullOrWhiteSpace(ResultSummary) ? ResultSummary : "Cleanup finished.";
             FooterSummaryText = $"Last cleanup: {(!string.IsNullOrWhiteSpace(cleanStepOutput) ? cleanStepOutput : summaryFallback)}";
         }
+
+        // ─── Assistant Context ────────────────────────────────────────────────────
+
+        public override string ToolId => "TempFileCleaner";
+
+        public override string ToolDisplayName => "Temp File Cleaner";
+
+        public override IReadOnlyList<string> QuickPrompts => new[]
+        {
+            "Are checked temp locations safe to clear?",
+            "Will cleaning delete personal files or logins?",
+            "Is it safe to clear Windows Update Cache?",
+            "What does Protected mean on a folder?"
+        };
+
+        public override IReadOnlyList<AssistantContextItem> GetCheckedItems()
+            => Folders
+                .SelectMany(p => p.Children.Where(c => c.IsSelected))
+                .Select(ToAssistantItem)
+                .ToList();
+
+        public override IReadOnlyList<AssistantContextItem> GetAllItems()
+            => Folders
+                .SelectMany(p => p.Children)
+                .Select(ToAssistantItem)
+                .ToList();
+
+        public override IReadOnlyList<AssistantContextItem> FindItemsByName(string query)
+        {
+            if (string.IsNullOrWhiteSpace(query))
+                return Array.Empty<AssistantContextItem>();
+
+            var needle = query.Trim();
+            var leaves = Folders.SelectMany(p => p.Children).ToList();
+
+            var direct = leaves
+                .Where(c => (!string.IsNullOrWhiteSpace(c.DisplayName) &&
+                             (c.DisplayName.Contains(needle, StringComparison.OrdinalIgnoreCase) ||
+                              needle.Contains(c.DisplayName, StringComparison.OrdinalIgnoreCase)))
+                         || (!string.IsNullOrWhiteSpace(c.Category) &&
+                             (c.Category.Contains(needle, StringComparison.OrdinalIgnoreCase) ||
+                              needle.Contains(c.Category, StringComparison.OrdinalIgnoreCase)))
+                         || (!string.IsNullOrWhiteSpace(c.Path) &&
+                             c.Path.Contains(needle, StringComparison.OrdinalIgnoreCase)))
+                .Select(ToAssistantItem)
+                .ToList();
+
+            if (direct.Count > 0)
+                return direct;
+
+            if (needle.Contains("personal", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("login", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("password", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("cookie", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("bookmark", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("lose", StringComparison.OrdinalIgnoreCase))
+            {
+                return new[]
+                {
+                    new AssistantContextItem
+                    {
+                        ToolId = "TempFileCleaner",
+                        ItemType = "TempLocation",
+                        Title = "Personal Files & Saved Logins Safety",
+                        Metadata = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                        {
+                            ["Key"] = "DataLossGuide"
+                        }
+                    }
+                };
+            }
+
+            if (needle.Contains("windows update", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("softwaredistribution", StringComparison.OrdinalIgnoreCase))
+            {
+                return new[]
+                {
+                    new AssistantContextItem
+                    {
+                        ToolId = "TempFileCleaner",
+                        ItemType = "TempLocation",
+                        Title = "Windows Update Cache",
+                        Metadata = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                        {
+                            ["Key"] = "WindowsUpdateCache",
+                            ["Category"] = "Windows Update Cache"
+                        }
+                    }
+                };
+            }
+
+            if (needle.Contains("protected", StringComparison.OrdinalIgnoreCase))
+            {
+                return new[]
+                {
+                    new AssistantContextItem
+                    {
+                        ToolId = "TempFileCleaner",
+                        ItemType = "TempLocation",
+                        Title = "Protected Temp Locations",
+                        Metadata = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                        {
+                            ["Key"] = "ProtectedGuide"
+                        }
+                    }
+                };
+            }
+
+            if ((needle.Contains("checked", StringComparison.OrdinalIgnoreCase) ||
+                 needle.Contains("selected", StringComparison.OrdinalIgnoreCase)) &&
+                !leaves.Any(c => c.IsSelected))
+            {
+                return new[]
+                {
+                    new AssistantContextItem
+                    {
+                        ToolId = "TempFileCleaner",
+                        ItemType = "TempLocation",
+                        Title = "No Locations Checked",
+                        Metadata = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                        {
+                            ["Key"] = "NoSelectionGuide",
+                            ["TotalScanned"] = leaves.Count.ToString()
+                        }
+                    }
+                };
+            }
+
+            return Array.Empty<AssistantContextItem>();
+        }
+
+        private static AssistantContextItem ToAssistantItem(TempFolderNode node) => new()
+        {
+            ToolId = "TempFileCleaner",
+            ItemType = "TempLocation",
+            Title = node.DisplayName,
+            Subtitle = $"{node.Category} · {SizeDisplayFormatter.FormatBytes(node.Bytes)}",
+            Metadata = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["Category"] = node.Category,
+                ["Path"] = node.Path,
+                ["UserAccount"] = node.UserAccount,
+                ["FileCount"] = node.FileCount.ToString(),
+                ["Size"] = SizeDisplayFormatter.FormatBytes(node.Bytes),
+                ["IsProtected"] = node.IsProtected ? "Yes" : "No",
+                ["ProtectionReason"] = node.ProtectionReason
+            },
+            SourceObject = node
+        };
     }
 
     public sealed class TempCleanerLiveFindingGroupViewModel : INotifyPropertyChanged
@@ -2562,6 +2717,7 @@ namespace ToolkitGUI.ViewModels
                     }
                 }
                 ApplyFilter();
+                NotifyAssistantContextChanged();
                 StatusText = $"{AllFixes.Count} fixes available";
             }
             catch (Exception ex) { StatusText = $"Error: {ex.Message}"; }
@@ -2762,6 +2918,110 @@ namespace ToolkitGUI.ViewModels
                 if (_selectedCategory == "All" || f.Category == _selectedCategory)
                     ShownFixes.Add(f);
         }
+
+        // ─── Assistant Context ────────────────────────────────────────────────────
+
+        public override string ToolId => "FastFixes";
+
+        public override string ToolDisplayName => "Fast Fixes";
+
+        public override IReadOnlyList<string> QuickPrompts => new[]
+        {
+            "Which Fast Fix should I run for network or DNS issues?",
+            "What do Caution fixes change?",
+            "Which Fast Fixes are available in WinPE?",
+            "How do I reset Windows Update?"
+        };
+
+        public override IReadOnlyList<AssistantContextItem> GetAllItems()
+            => AllFixes.Select(ToAssistantItem).ToList();
+
+        public override IReadOnlyList<AssistantContextItem> FindItemsByName(string query)
+        {
+            if (string.IsNullOrWhiteSpace(query))
+                return Array.Empty<AssistantContextItem>();
+
+            var needle = query.Trim();
+
+            // 1. Prioritize direct name/key matches (both "Reset Winsock" and "...the Reset Winsock fix...")
+            var directMatches = AllFixes
+                .Where(f => (!string.IsNullOrWhiteSpace(f.Name) &&
+                             (f.Name.Contains(needle, StringComparison.OrdinalIgnoreCase) ||
+                              needle.Contains(f.Name, StringComparison.OrdinalIgnoreCase)))
+                         || (!string.IsNullOrWhiteSpace(f.Key) &&
+                             (f.Key.Contains(needle, StringComparison.OrdinalIgnoreCase) ||
+                              needle.Contains(f.Key, StringComparison.OrdinalIgnoreCase))))
+                .Select(ToAssistantItem)
+                .ToList();
+
+            if (directMatches.Count > 0)
+                return directMatches;
+
+            // 2. Topic/intent keyword matches for common Fast Fixes questions
+            if (needle.Contains("caution", StringComparison.OrdinalIgnoreCase))
+            {
+                return AllFixes
+                    .Where(f => string.Equals(f.Risk, "Caution", StringComparison.OrdinalIgnoreCase))
+                    .Select(ToAssistantItem)
+                    .ToList();
+            }
+
+            if (needle.Contains("winpe", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("offline", StringComparison.OrdinalIgnoreCase))
+            {
+                return AllFixes
+                    .Where(f => !IsWinPeMode() ? !WinPeUnavailableFixes.Contains(f.Key) : f.IsApplicable)
+                    .Select(ToAssistantItem)
+                    .ToList();
+            }
+
+            if (needle.Contains("network", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("dns", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("internet", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("winsock", StringComparison.OrdinalIgnoreCase))
+            {
+                return AllFixes
+                    .Where(f => string.Equals(f.Category, "Networking", StringComparison.OrdinalIgnoreCase))
+                    .Select(ToAssistantItem)
+                    .ToList();
+            }
+
+            if (needle.Contains("windows update", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("wuauserv", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("bits", StringComparison.OrdinalIgnoreCase))
+            {
+                return AllFixes
+                    .Where(f => f.Key.Equals("EnableWuauserv", StringComparison.OrdinalIgnoreCase)
+                             || f.Key.Equals("EnableBits", StringComparison.OrdinalIgnoreCase)
+                             || f.Name.Contains("Windows Update", StringComparison.OrdinalIgnoreCase))
+                    .Select(ToAssistantItem)
+                    .ToList();
+            }
+
+            // 3. Fallback to category/description substring match for short queries
+            return AllFixes
+                .Where(f => f.Category.Contains(needle, StringComparison.OrdinalIgnoreCase)
+                         || f.Description.Contains(needle, StringComparison.OrdinalIgnoreCase))
+                .Select(ToAssistantItem)
+                .ToList();
+        }
+
+        private static AssistantContextItem ToAssistantItem(FastFix f) => new()
+        {
+            ToolId = "FastFixes",
+            ItemType = "FastFix",
+            Title = f.Name,
+            Subtitle = $"{f.Category} · {f.Risk}",
+            Metadata = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["Key"] = f.Key,
+                ["Category"] = f.Category,
+                ["Risk"] = f.Risk,
+                ["Description"] = f.Description,
+                ["IsApplicable"] = f.IsApplicable ? "Yes" : "No"
+            },
+            SourceObject = f
+        };
     }
 
     // ─── Shared Relay Commands ────────────────────────────────────────────────────

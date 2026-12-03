@@ -12,6 +12,12 @@
         <vm:PostOpViewModel/>
     </views:WorkflowViewBase.DataContext>
     <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+
+    <Grid Grid.Column="0">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
@@ -20,11 +26,17 @@
         <!-- Page Header (white) -->
         <Border Grid.Row="0" Background="{DynamicResource BackgroundMidBrush}"
                 BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="24,16">
-            <StackPanel>
-                <TextBlock Text="✅  Post-Op Cleanup" FontSize="22" FontWeight="Bold"/>
-                <TextBlock Text="Browser cache, services, associations, DNS/proxy reset, shell caches, and hosts restore."
-                           FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,0"/>
-            </StackPanel>
+            <Grid>
+                <StackPanel>
+                    <TextBlock Text="✅  Post-Op Cleanup" FontSize="22" FontWeight="Bold"/>
+                    <TextBlock Text="Browser cache, services, associations, DNS/proxy reset, shell caches, and hosts restore."
+                               FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,0"/>
+                </StackPanel>
+                <Button x:Name="AskAssistantButton" Content="💬  Ask Assistant"
+                        Style="{StaticResource ActionButtonStyle}"
+                        HorizontalAlignment="Right" VerticalAlignment="Center"
+                        Click="AskAssistant_Click" Padding="14,8"/>
+            </Grid>
         </Border>
 
         <!-- Body: Tool list (left) + Output panel (right) -->
@@ -108,5 +120,10 @@
                 </Grid>
             </Grid>
         </Grid>
+    </Grid>
+    <controls:AssistantDrawerControl x:Name="AssistantDrawer"
+                                     Grid.Column="1"
+                                     Width="380"
+                                     Visibility="Collapsed"/>
     </Grid>
 </views:WorkflowViewBase>

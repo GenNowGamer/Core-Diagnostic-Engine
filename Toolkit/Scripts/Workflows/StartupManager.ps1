@@ -548,7 +548,8 @@ function New-StartupRow {
         -TargetExists $targetExists `
         -EntryType $entryType `
         -IsWinlogonDeviated $IsDeviated `
-        -WinlogonDeviationReason $DeviationReason
+        -WinlogonDeviationReason $DeviationReason `
+        -CommandLine $FilePath
 
     return [PSCustomObject]@{
         Name = $Name

@@ -199,7 +199,165 @@ namespace ToolkitGUI.ViewModels
                 NoDataMessage = $"Failed to parse result file: {ex.Message}";
                 StatusText    = "Parse error";
             }
+            finally
+            {
+                NotifyAssistantContextChanged();
+            }
         }
+
+        // ─── Assistant Context ────────────────────────────────────────────────────
+
+        public override string ToolId => "ChuResults";
+
+        public override string ToolDisplayName => "CHU Pre-Boot Results";
+
+        public override IReadOnlyList<string> QuickPrompts => new[]
+        {
+            "Are there any hardware failures or warnings?",
+            "Should I be worried about these results?",
+            "What does WARN vs. FAIL mean in CHU?",
+            "How do I run CHU Pre-Boot from USB?"
+        };
+
+        public override IReadOnlyList<AssistantContextItem> GetAllItems()
+            => Entries.Where(e => !e.IsCategoryHeader).Select(ToAssistantItem).ToList();
+
+        public override IReadOnlyList<AssistantContextItem> FindItemsByName(string query)
+        {
+            if (string.IsNullOrWhiteSpace(query))
+                return Array.Empty<AssistantContextItem>();
+
+            var needle = query.Trim();
+            var testEntries = Entries.Where(e => !e.IsCategoryHeader).ToList();
+
+            var direct = testEntries
+                .Where(e => (!string.IsNullOrWhiteSpace(e.TestName) &&
+                             (e.TestName.Contains(needle, StringComparison.OrdinalIgnoreCase) ||
+                              needle.Contains(e.TestName, StringComparison.OrdinalIgnoreCase)))
+                         || (!string.IsNullOrWhiteSpace(e.Category) &&
+                             (e.Category.Contains(needle, StringComparison.OrdinalIgnoreCase) ||
+                              needle.Contains(e.Category, StringComparison.OrdinalIgnoreCase))))
+                .Select(ToAssistantItem)
+                .ToList();
+
+            if (direct.Count > 0)
+                return direct;
+
+            if (needle.Contains("warn vs", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("mean in chu", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("status mean", StringComparison.OrdinalIgnoreCase))
+            {
+                return new[]
+                {
+                    new AssistantContextItem
+                    {
+                        ToolId = "ChuResults",
+                        ItemType = "ChuResult",
+                        Title = "CHU Status Codes (PASS / WARN / FAIL)",
+                        Metadata = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                        {
+                            ["Key"] = "StatusGuide"
+                        }
+                    }
+                };
+            }
+
+            if (needle.Contains("how do i run", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("from usb", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("pre-boot", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("preboot", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("cdedata", StringComparison.OrdinalIgnoreCase))
+            {
+                return new[]
+                {
+                    new AssistantContextItem
+                    {
+                        ToolId = "ChuResults",
+                        ItemType = "ChuResult",
+                        Title = "How to Run CHU Pre-Boot",
+                        Metadata = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                        {
+                            ["Key"] = "HowToRun"
+                        }
+                    }
+                };
+            }
+
+            if (needle.Contains("fail", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("warn", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("error", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("worried", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("worry", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("concern", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("issue", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("problem", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("result", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("summary", StringComparison.OrdinalIgnoreCase))
+            {
+                if (testEntries.Count == 0)
+                {
+                    return new[]
+                    {
+                        new AssistantContextItem
+                        {
+                            ToolId = "ChuResults",
+                            ItemType = "ChuResult",
+                            Title = "No CHU Results Loaded",
+                            Metadata = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                            {
+                                ["Key"] = "NoData"
+                            }
+                        }
+                    };
+                }
+
+                var flagged = testEntries
+                    .Where(e => string.Equals(e.Status, "FAIL", StringComparison.OrdinalIgnoreCase)
+                             || string.Equals(e.Status, "WARN", StringComparison.OrdinalIgnoreCase)
+                             || string.Equals(e.Status, "ABORTED", StringComparison.OrdinalIgnoreCase)
+                             || e.Errors > 0)
+                    .Select(ToAssistantItem)
+                    .ToList();
+
+                if (flagged.Count > 0)
+                    return flagged;
+
+                var passCount = testEntries.Count(e => string.Equals(e.Status, "PASS", StringComparison.OrdinalIgnoreCase));
+                return new[]
+                {
+                    new AssistantContextItem
+                    {
+                        ToolId = "ChuResults",
+                        ItemType = "ChuResult",
+                        Title = "All CHU Tests Passed",
+                        Metadata = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                        {
+                            ["Key"] = "AllPassed",
+                            ["TotalCount"] = testEntries.Count.ToString(),
+                            ["PassCount"] = passCount.ToString()
+                        }
+                    }
+                };
+            }
+
+            return Array.Empty<AssistantContextItem>();
+        }
+
+        private static AssistantContextItem ToAssistantItem(ChuTestEntryViewModel e) => new()
+        {
+            ToolId = "ChuResults",
+            ItemType = "ChuResult",
+            Title = e.TestName,
+            Subtitle = $"{e.Category} · {e.Status}",
+            Metadata = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["Category"] = e.Category,
+                ["Status"] = e.Status,
+                ["Errors"] = e.Errors.ToString(),
+                ["Details"] = e.Details
+            },
+            SourceObject = e
+        };
     }
 
     public class OSRepairViewModel : WorkflowViewModelBase
@@ -1517,6 +1675,87 @@ namespace ToolkitGUI.ViewModels
             if (dialog.MirrorMode) args += " -Mirror";
             return args;
         }
+
+        // ─── Assistant Context ────────────────────────────────────────────────────
+
+        public override string ToolId => "BackupAndImaging";
+
+        public override string ToolDisplayName => "Backup & Imaging";
+
+        public override IReadOnlyList<string> QuickPrompts => new[]
+        {
+            "Robocopy Mirror vs. Copy: what's the difference?",
+            "Should I run a Robocopy Dry Run first?",
+            "When should I use Storage Recovery?",
+            "How do I safely back up files before a repair?"
+        };
+
+        public override IReadOnlyList<AssistantContextItem> GetAllItems()
+            => Tools.Select(ToAssistantItem).ToList();
+
+        public override IReadOnlyList<AssistantContextItem> FindItemsByName(string query)
+        {
+            if (string.IsNullOrWhiteSpace(query))
+                return Array.Empty<AssistantContextItem>();
+
+            var needle = query.Trim();
+
+            var direct = Tools
+                .Where(t => (!string.IsNullOrWhiteSpace(t.Name) &&
+                             (t.Name.Contains(needle, StringComparison.OrdinalIgnoreCase) ||
+                              needle.Contains(t.Name, StringComparison.OrdinalIgnoreCase)))
+                         || (!string.IsNullOrWhiteSpace(t.ToolKey) &&
+                             (t.ToolKey.Contains(needle, StringComparison.OrdinalIgnoreCase) ||
+                              needle.Contains(t.ToolKey, StringComparison.OrdinalIgnoreCase))))
+                .Select(ToAssistantItem)
+                .ToList();
+
+            if (direct.Count > 0)
+                return direct;
+
+            if (needle.Contains("robocopy", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("mirror", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("dry run", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("backup", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("back up", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("copy", StringComparison.OrdinalIgnoreCase))
+            {
+                return Tools
+                    .Where(t => string.Equals(t.ToolKey, "RobocopyBackup", StringComparison.OrdinalIgnoreCase))
+                    .Select(ToAssistantItem)
+                    .ToList();
+            }
+
+            if (needle.Contains("storage", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("raw", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("gpt", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("mbr", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("vbr", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("snapshot", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("partition", StringComparison.OrdinalIgnoreCase))
+            {
+                return Tools
+                    .Where(t => string.Equals(t.ToolKey, "StorageRecoveryNav", StringComparison.OrdinalIgnoreCase))
+                    .Select(ToAssistantItem)
+                    .ToList();
+            }
+
+            return Array.Empty<AssistantContextItem>();
+        }
+
+        private static AssistantContextItem ToAssistantItem(ToolItem t) => new()
+        {
+            ToolId = "BackupAndImaging",
+            ItemType = "BackupTool",
+            Title = t.Name,
+            Subtitle = t.Description,
+            Metadata = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["Key"] = t.ToolKey,
+                ["Description"] = t.Description
+            },
+            SourceObject = t
+        };
     }
 
     public class PostOpViewModel : WorkflowViewModelBase
@@ -1623,6 +1862,148 @@ namespace ToolkitGUI.ViewModels
             catch (Exception ex) { item.StatusText = $"Error: {ex.Message}"; }
             finally { item.IsRunning = false; }
         }
+
+        // ─── Assistant Context ────────────────────────────────────────────────────
+
+        public override string ToolId => "PostOp";
+
+        public override string ToolDisplayName => "Post-Op Cleanup";
+
+        public override IReadOnlyList<string> QuickPrompts => new[]
+        {
+            "Does Browser Cache Clear delete passwords?",
+            "What does Restore Hosts File change?",
+            "Which Post-Op tools work in WinPE?",
+            "What happens when I Restart Explorer?"
+        };
+
+        public override IReadOnlyList<AssistantContextItem> GetAllItems()
+            => Tools.Select(ToAssistantItem).ToList();
+
+        public override IReadOnlyList<AssistantContextItem> FindItemsByName(string query)
+        {
+            if (string.IsNullOrWhiteSpace(query))
+                return Array.Empty<AssistantContextItem>();
+
+            var needle = query.Trim();
+
+            var direct = Tools
+                .Where(t => (!string.IsNullOrWhiteSpace(t.Name) &&
+                             (t.Name.Contains(needle, StringComparison.OrdinalIgnoreCase) ||
+                              needle.Contains(t.Name, StringComparison.OrdinalIgnoreCase)))
+                         || (!string.IsNullOrWhiteSpace(t.ToolKey) &&
+                             (t.ToolKey.Contains(needle, StringComparison.OrdinalIgnoreCase) ||
+                              needle.Contains(t.ToolKey, StringComparison.OrdinalIgnoreCase))))
+                .Select(ToAssistantItem)
+                .ToList();
+
+            if (direct.Count > 0)
+                return direct;
+
+            if (needle.Contains("winpe", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("offline", StringComparison.OrdinalIgnoreCase))
+            {
+                return Tools
+                    .Where(t => string.Equals(t.ToolKey, "HostsFileRestore", StringComparison.OrdinalIgnoreCase))
+                    .Select(ToAssistantItem)
+                    .ToList();
+            }
+
+            if (needle.Contains("browser", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("cookie", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("password", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("bookmark", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("edge", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("chrome", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("firefox", StringComparison.OrdinalIgnoreCase))
+            {
+                return Tools
+                    .Where(t => string.Equals(t.ToolKey, "BrowserCacheClean", StringComparison.OrdinalIgnoreCase))
+                    .Select(ToAssistantItem)
+                    .ToList();
+            }
+
+            if (needle.Contains("service", StringComparison.OrdinalIgnoreCase))
+            {
+                return Tools
+                    .Where(t => string.Equals(t.ToolKey, "RestoreDefaultServices", StringComparison.OrdinalIgnoreCase))
+                    .Select(ToAssistantItem)
+                    .ToList();
+            }
+
+            if (needle.Contains("association", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains(".exe", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains(".lnk", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains(".bat", StringComparison.OrdinalIgnoreCase))
+            {
+                return Tools
+                    .Where(t => string.Equals(t.ToolKey, "FileAssociationFix", StringComparison.OrdinalIgnoreCase))
+                    .Select(ToAssistantItem)
+                    .ToList();
+            }
+
+            if (needle.Contains("icon", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("thumbnail", StringComparison.OrdinalIgnoreCase))
+            {
+                return Tools
+                    .Where(t => string.Equals(t.ToolKey, "IconThumbCacheClear", StringComparison.OrdinalIgnoreCase))
+                    .Select(ToAssistantItem)
+                    .ToList();
+            }
+
+            if (needle.Contains("dns", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("flush", StringComparison.OrdinalIgnoreCase))
+            {
+                return Tools
+                    .Where(t => string.Equals(t.ToolKey, "DnsFlush", StringComparison.OrdinalIgnoreCase))
+                    .Select(ToAssistantItem)
+                    .ToList();
+            }
+
+            if (needle.Contains("proxy", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("winhttp", StringComparison.OrdinalIgnoreCase))
+            {
+                return Tools
+                    .Where(t => string.Equals(t.ToolKey, "ProxyReset", StringComparison.OrdinalIgnoreCase))
+                    .Select(ToAssistantItem)
+                    .ToList();
+            }
+
+            if (needle.Contains("hosts", StringComparison.OrdinalIgnoreCase))
+            {
+                return Tools
+                    .Where(t => string.Equals(t.ToolKey, "HostsFileRestore", StringComparison.OrdinalIgnoreCase))
+                    .Select(ToAssistantItem)
+                    .ToList();
+            }
+
+            if (needle.Contains("explorer", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("taskbar", StringComparison.OrdinalIgnoreCase))
+            {
+                return Tools
+                    .Where(t => string.Equals(t.ToolKey, "RestartExplorer", StringComparison.OrdinalIgnoreCase))
+                    .Select(ToAssistantItem)
+                    .ToList();
+            }
+
+            return Array.Empty<AssistantContextItem>();
+        }
+
+        private static AssistantContextItem ToAssistantItem(ToolItem t) => new()
+        {
+            ToolId = "PostOp",
+            ItemType = "PostOpTool",
+            Title = t.Name,
+            Subtitle = t.Description,
+            Metadata = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["Key"] = t.ToolKey,
+                ["Description"] = t.Description,
+                ["IsEnabled"] = t.IsEnabled ? "Yes" : "No",
+                ["WinPeSupported"] = string.Equals(t.ToolKey, "HostsFileRestore", StringComparison.OrdinalIgnoreCase) ? "Yes" : "No"
+            },
+            SourceObject = t
+        };
     }
 
     public sealed class HijackFindingItemViewModel : INotifyPropertyChanged
@@ -4190,6 +4571,205 @@ namespace ToolkitGUI.ViewModels
             public string? CurrentTest { get; set; }
             public string? Phase { get; set; }
         }
+
+        // ─── Assistant Context ────────────────────────────────────────────────────
+
+        public override string ToolId => "DiagAndRepair";
+
+        public override string ToolDisplayName => "Diag & Repair";
+
+        public override IReadOnlyList<string> QuickPrompts => new[]
+        {
+            "Quick vs. Extended profile: which to pick?",
+            "How does Diag & Repair behave in WinPE?",
+            "When should I use CHU Pre-Boot instead?",
+            "Are there any failed or warning tests?"
+        };
+
+        public override IReadOnlyList<AssistantContextItem> GetAllItems()
+            => TestTree.Where(t => t.IsTest).Select(ToAssistantItem).ToList();
+
+        public override IReadOnlyList<AssistantContextItem> FindItemsByName(string query)
+        {
+            if (string.IsNullOrWhiteSpace(query))
+                return Array.Empty<AssistantContextItem>();
+
+            var needle = query.Trim();
+
+            var directTests = TestTree
+                .Where(t => t.IsTest && !string.IsNullOrWhiteSpace(t.TestName) &&
+                            (t.TestName.Contains(needle, StringComparison.OrdinalIgnoreCase) ||
+                             needle.Contains(t.TestName, StringComparison.OrdinalIgnoreCase)))
+                .Select(ToAssistantItem)
+                .ToList();
+
+            if (directTests.Count > 0)
+                return directTests;
+
+            if (needle.Contains("fail", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("warn", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("error", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("issue", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("problem", StringComparison.OrdinalIgnoreCase))
+            {
+                var flagged = TestTree
+                    .Where(t => t.IsTest &&
+                                (string.Equals(t.Status, "FAILED", StringComparison.OrdinalIgnoreCase) ||
+                                 string.Equals(t.Status, "WARN", StringComparison.OrdinalIgnoreCase)))
+                    .Select(ToAssistantItem)
+                    .ToList();
+
+                if (flagged.Count > 0)
+                    return flagged;
+
+                var tests = TestTree.Where(t => t.IsTest).ToList();
+                var passedCount = tests.Count(t => string.Equals(t.Status, "PASSED", StringComparison.OrdinalIgnoreCase));
+                var queuedCount = tests.Count(t => string.Equals(t.Status, "QUEUED", StringComparison.OrdinalIgnoreCase));
+
+                return new[]
+                {
+                    new AssistantContextItem
+                    {
+                        ToolId = "DiagAndRepair",
+                        ItemType = "DiagGuide",
+                        Title = "Test Status Summary",
+                        Subtitle = $"{tests.Count} total tests ({passedCount} passed, {queuedCount} queued)",
+                        Metadata = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                        {
+                            ["Key"] = "AllClear",
+                            ["TotalCount"] = tests.Count.ToString(),
+                            ["PassedCount"] = passedCount.ToString(),
+                            ["QueuedCount"] = queuedCount.ToString()
+                        }
+                    }
+                };
+            }
+
+            if (needle.Contains("quick", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("extended", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("profile", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("slow", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("intermittent", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("which should", StringComparison.OrdinalIgnoreCase))
+            {
+                return new[]
+                {
+                    new AssistantContextItem
+                    {
+                        ToolId = "DiagAndRepair",
+                        ItemType = "DiagGuide",
+                        Title = "Quick vs. Extended Diagnostic Profile",
+                        Metadata = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                        {
+                            ["Key"] = "Profiles",
+                            ["ActiveProfile"] = IsQuickProfile ? "Quick" : "Extended"
+                        }
+                    }
+                };
+            }
+
+            if (needle.Contains("winpe", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("offline", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("won't boot", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("boot", StringComparison.OrdinalIgnoreCase))
+            {
+                if (needle.Contains("chu", StringComparison.OrdinalIgnoreCase) ||
+                    needle.Contains("pre-boot", StringComparison.OrdinalIgnoreCase) ||
+                    needle.Contains("preboot", StringComparison.OrdinalIgnoreCase))
+                {
+                    return new[]
+                    {
+                        new AssistantContextItem
+                        {
+                            ToolId = "DiagAndRepair",
+                            ItemType = "DiagGuide",
+                            Title = "When to Use CHU Pre-Boot",
+                            Metadata = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                            {
+                                ["Key"] = "ChuGuidance",
+                                ["ShowChuGuidance"] = ShowChuGuidance ? "Yes" : "No",
+                                ["ChuBanner"] = ChuGuidanceBanner
+                            }
+                        }
+                    };
+                }
+
+                return new[]
+                {
+                    new AssistantContextItem
+                    {
+                        ToolId = "DiagAndRepair",
+                        ItemType = "DiagGuide",
+                        Title = "Diag & Repair in WinPE (Offline Mode)",
+                        Metadata = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                        {
+                            ["Key"] = "WinPE",
+                            ["IsWinPe"] = ShowWinPeOfflineNote ? "Yes" : "No",
+                            ["WinPeNote"] = WinPeOfflineNote
+                        }
+                    }
+                };
+            }
+
+            if (needle.Contains("chu", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("memory coverage", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("ram", StringComparison.OrdinalIgnoreCase))
+            {
+                return new[]
+                {
+                    new AssistantContextItem
+                    {
+                        ToolId = "DiagAndRepair",
+                        ItemType = "DiagGuide",
+                        Title = "When to Use CHU Pre-Boot",
+                        Metadata = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                        {
+                            ["Key"] = "ChuGuidance",
+                            ["ShowChuGuidance"] = ShowChuGuidance ? "Yes" : "No",
+                            ["ChuBanner"] = ChuGuidanceBanner
+                        }
+                    }
+                };
+            }
+
+            if (needle.Contains("cst", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("security", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("malware", StringComparison.OrdinalIgnoreCase))
+            {
+                return new[]
+                {
+                    new AssistantContextItem
+                    {
+                        ToolId = "DiagAndRepair",
+                        ItemType = "DiagGuide",
+                        Title = "Core Security Tool (CST) Scan",
+                        Metadata = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                        {
+                            ["Key"] = "CstScan"
+                        }
+                    }
+                };
+            }
+
+            return Array.Empty<AssistantContextItem>();
+        }
+
+        private static AssistantContextItem ToAssistantItem(HwTestItemViewModel t) => new()
+        {
+            ToolId = "DiagAndRepair",
+            ItemType = "DiagTest",
+            Title = t.TestName,
+            Subtitle = $"{t.Category} · {t.StatusLabel}",
+            Metadata = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["Category"] = t.Category,
+                ["Status"] = t.Status,
+                ["StatusLabel"] = t.StatusLabel,
+                ["Detail"] = t.Detail,
+                ["Duration"] = t.DurationText
+            },
+            SourceObject = t
+        };
     }
 }
 

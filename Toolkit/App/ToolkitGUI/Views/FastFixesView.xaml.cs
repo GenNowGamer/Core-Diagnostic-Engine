@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Windows.Controls;
 using ToolkitGUI.Models;
 using ToolkitGUI.ViewModels;
@@ -14,6 +14,7 @@ namespace ToolkitGUI.Views
             InitializeComponent();
             _vm = new FastFixesViewModel();
             DataContext = _vm;
+            AssistantDrawer.BindContext(_vm);
             Loaded += async (_, _) => await _vm.LoadFixesAsync();
         }
 
@@ -28,5 +29,7 @@ namespace ToolkitGUI.Views
             if ((sender as Button)?.Tag is FastFix fix)
                 _vm.ApplyFixCommand.Execute(fix);
         }
+
+        private void AskAssistant_Click(object sender, RoutedEventArgs e) => AssistantDrawer.Toggle();
     }
 }

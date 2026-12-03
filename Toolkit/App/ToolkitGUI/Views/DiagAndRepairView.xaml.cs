@@ -1,4 +1,5 @@
 using System.Windows;
+using ToolkitGUI.Models.Assistant;
 using ToolkitGUI.ViewModels;
 
 namespace ToolkitGUI.Views
@@ -8,8 +9,15 @@ namespace ToolkitGUI.Views
         public DiagAndRepairView()
         {
             InitializeComponent();
-            Loaded += (_, _) => ApplyPendingNavigationContext();
+            Loaded += (_, _) =>
+            {
+                ApplyPendingNavigationContext();
+                if (DataContext is IAssistantContextProvider provider)
+                    AssistantDrawer.BindContext(provider);
+            };
         }
+
+        private void AskAssistant_Click(object sender, RoutedEventArgs e) => AssistantDrawer.Toggle();
 
         public void ApplyPendingNavigationContext()
         {

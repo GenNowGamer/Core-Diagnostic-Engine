@@ -31,18 +31,37 @@ namespace ToolkitGUI.Services.Assistant
             ["startup"] = new[] { "autorun", "boot", "logon", "services", "scheduled", "tasks" },
             ["disk"] = new[] { "smart", "storage", "partition", "chkdsk", "ssd", "nvme" },
             ["repair"] = new[] { "sfc", "dism", "os", "bootloader", "hijack", "fix" },
-            ["report"] = new[] { "pdf", "log", "work order", "export", "summary" }
+            ["report"] = new[] { "pdf", "log", "work order", "export", "summary" },
+            ["lsp"] = new[] { "winsock", "hooks", "vpn", "firewall", "netsh" },
+            ["recycle"] = new[] { "bin", "deleted", "sid", "stub", "filemanager" },
+            ["guid"] = new[] { "empty", "temp", "folders", "staging" },
+            ["vbr"] = new[] { "ntfs", "boot", "sector", "mft", "gpt", "mbr" },
+            ["robocopy"] = new[] { "mirror", "mir", "dry", "backup", "copy" },
+            ["chu"] = new[] { "preboot", "pre-boot", "uefi", "cdedata", "ram" },
+            ["quarantine"] = new[] { "manifest", "restore", "cst", "false positive" },
+            ["proxy"] = new[] { "winhttp", "internet", "hijack", "post-op" }
         };
 
         private static readonly Dictionary<string, string[]> ToolBoostTerms = new(StringComparer.OrdinalIgnoreCase)
         {
             ["StartupManager"] = new[] { "startup", "autorun", "service", "scheduled", "driver", "extension" },
             ["ProcessAnalyzer"] = new[] { "process", "cpu", "memory", "cst", "tree" },
+            ["UninstallManager"] = new[] { "uninstall", "bloatware", "pup", "program", "app" },
+            ["SmartAnalyzer"] = new[] { "smart", "nvme", "sector", "reallocated", "pending", "ssd" },
             ["SystemHealth"] = new[] { "health", "sfc", "dism", "event", "crash", "reliability" },
             ["HijackRepair"] = new[] { "hijack", "scam", "browser", "proxy", "hosts", "ifeo" },
             ["MalwareCleanup"] = new[] { "malware", "cst", "defender", "scan", "quarantine" },
             ["BootloaderRepair"] = new[] { "boot", "bcd", "efi", "uefi", "mbr", "gpt" },
-            ["OSRepair"] = new[] { "sfc", "dism", "component", "windows", "repair" }
+            ["OSRepair"] = new[] { "sfc", "dism", "component", "windows", "repair" },
+            ["FastFixes"] = new[] { "winsock", "lsp", "ipv6", "bits", "wuauserv", "fast", "fixes" },
+            ["BackupAndImaging"] = new[] { "robocopy", "mirror", "dry", "backup", "imaging" },
+            ["PostOp"] = new[] { "post-op", "hosts", "proxy", "winhttp", "explorer", "dns", "services" },
+            ["DiagAndRepair"] = new[] { "diag", "profile", "quick", "extended", "chu", "hardware" },
+            ["ToolsLibrary"] = new[] { "tools", "library", "winpe", "offline", "firefox", "chu" },
+            ["TempFileCleaner"] = new[] { "temp", "cleaner", "cache", "softwaredistribution", "protected" },
+            ["ChuResults"] = new[] { "chu", "pre-boot", "cdedata", "pass", "warn", "fail" },
+            ["StorageRecovery"] = new[] { "gpt", "mbr", "vbr", "mft", "snapshot", "bitlocker", "raw" },
+            ["FileManager"] = new[] { "recycle", "guid", "system volume information", "windows.old", "split" }
         };
 
         private static readonly Regex TokenSplitRegex = new(@"[^a-zA-Z0-9]+", RegexOptions.Compiled);
@@ -156,6 +175,24 @@ namespace ToolkitGUI.Services.Assistant
 
                             ParseMarkdownFile(file, loaded);
                         }
+                    }
+                }
+
+                if (string.IsNullOrWhiteSpace(_customDocsDir))
+                {
+                    var existingHeadings = new HashSet<string>(
+                        loaded.Select(a => a.Heading),
+                        StringComparer.OrdinalIgnoreCase);
+
+                    foreach (var faq in TechnicianFaqCatalog.GetBuiltInFaqs())
+                    {
+                        if (!existingHeadings.Add(faq.Heading))
+                            continue;
+
+                        foreach (var tok in Tokenize(faq.Heading + " " + faq.Chapter + " " + faq.Body))
+                            faq.Keywords.Add(tok);
+
+                        loaded.Add(faq);
                     }
                 }
 

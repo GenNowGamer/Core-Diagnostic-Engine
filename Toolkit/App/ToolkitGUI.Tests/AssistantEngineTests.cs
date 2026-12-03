@@ -598,4 +598,452 @@ public class AssistantEngineTests
         Assert.Equal("LIKELY BENIGN", response.Cards[0].VerdictLabel);
         Assert.Equal("QUARANTINE RECOMMENDED", response.Cards[1].VerdictLabel);
     }
+
+    [Fact]
+    public void AssistantEngine_PostOp_AllQuickPromptsRouteToDedicatedCards()
+    {
+        var engine = new AssistantEngine();
+        var provider = new ToolkitGUI.ViewModels.PostOpViewModel();
+
+        foreach (var prompt in provider.QuickPrompts)
+        {
+            var response = engine.Ask(prompt, provider);
+            Assert.NotEmpty(response.Cards);
+            Assert.All(response.Cards, c => Assert.Equal("Post-Op Cleanup Advisor", c.SourceReference));
+        }
+
+        var cacheReply = engine.Ask("Does Browser Cache Clear delete passwords?", provider);
+        Assert.StartsWith("No —", cacheReply.Cards[0].Summary);
+
+        var hostsReply = engine.Ask("What does Restore Hosts File change?", provider);
+        Assert.Equal(AssistantVerdict.Caution, hostsReply.Cards[0].Verdict);
+        Assert.Contains("backup", hostsReply.Cards[0].Summary, StringComparison.OrdinalIgnoreCase);
+
+        var winPeReply = engine.Ask("Which Post-Op tools work in WinPE?", provider);
+        Assert.Equal("Restore Hosts File", winPeReply.Cards[0].Title);
+        Assert.Contains(winPeReply.Cards[0].Evidence, e => e.Contains("WinPE support: Yes", StringComparison.OrdinalIgnoreCase));
+
+        var servicesImpactReply = engine.Ask("Will anything break from running Restore Default Services?", provider);
+        Assert.Equal("Restore Default Services", servicesImpactReply.Cards[0].Title);
+        Assert.StartsWith("No —", servicesImpactReply.Cards[0].Summary);
+    }
+
+    [Fact]
+    public void AssistantEngine_DiagAndRepair_AllQuickPromptsAndFailedTestsWork()
+    {
+        var engine = new AssistantEngine();
+        var provider = new ToolkitGUI.ViewModels.DiagAndRepairViewModel();
+
+        foreach (var prompt in provider.QuickPrompts)
+        {
+            var response = engine.Ask(prompt, provider);
+            Assert.NotEmpty(response.Cards);
+            Assert.All(response.Cards, c => Assert.Equal("Diag & Repair Advisor", c.SourceReference));
+        }
+
+        var symptomReply = engine.Ask("which profile should I run for a slow PC?", provider);
+        Assert.Contains("Quick", symptomReply.Cards[0].Summary, StringComparison.OrdinalIgnoreCase);
+
+        var mmxReply = engine.Ask("What is the MMX test?", provider);
+        Assert.Equal("MMX Test", mmxReply.Cards[0].Title);
+        Assert.Contains("MMX", mmxReply.Cards[0].Summary, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("SIMD", mmxReply.Cards[0].Summary, StringComparison.OrdinalIgnoreCase);
+
+        var clearReply = engine.Ask("Are there any failed or warning tests?", provider);
+        Assert.Equal("All Clear", clearReply.Cards[0].VerdictLabel);
+
+        var firstTest = System.Linq.Enumerable.First(provider.TestTree, t => t.IsTest);
+        firstTest.Status = "FAILED";
+        firstTest.Detail = "Uncorrectable ECC read error on LBA 4096";
+
+        var failReply = engine.Ask("Are there any failed or warning tests?", provider);
+        Assert.Single(failReply.Cards);
+        Assert.Equal(AssistantVerdict.Suspicious, failReply.Cards[0].Verdict);
+        Assert.Equal("FAIL — Action Needed", failReply.Cards[0].VerdictLabel);
+    }
+
+    [Fact]
+    public void AssistantEngine_ToolsLibrary_EvaluatesToolMetadataAndWinPeQuestions()
+    {
+        var engine = new AssistantEngine();
+        var provider = new FakeContextProvider();
+        provider.LiveItems.Add(new AssistantContextItem
+        {
+            ToolId = "ToolsLibrary",
+            ItemType = "LibraryTool",
+            Title = "CrystalDiskInfo",
+            Subtitle = "Storage · Check SMART disk health",
+            Metadata = new Dictionary<string, string>
+            {
+                ["Category"] = "Storage",
+                ["Description"] = "Check SMART disk health and drive temperatures.",
+                ["WinPESupport"] = "full",
+                ["RequiresAdmin"] = "Yes",
+                ["RequiresNetwork"] = "No",
+                ["ExecutionMode"] = "Native"
+            }
+        });
+
+        var response = engine.Ask("Does CrystalDiskInfo work in WinPE?", provider);
+        Assert.Single(response.Cards);
+        Assert.Equal("Tools Library Advisor", response.Cards[0].SourceReference);
+        Assert.StartsWith("Yes —", response.Cards[0].Summary);
+        Assert.Contains(response.Cards[0].Evidence, e => e.Contains("Requires Admin: Yes", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void AssistantEngine_TempFileCleaner_EvaluatesCheckedLocationsAndDataLossQuestions()
+    {
+        var engine = new AssistantEngine();
+        var vm = new ToolkitGUI.ViewModels.TempFileCleanerViewModel();
+
+        foreach (var prompt in vm.QuickPrompts)
+        {
+            var r = engine.Ask(prompt, vm);
+            Assert.NotEmpty(r.Cards);
+            Assert.All(r.Cards, c => Assert.Equal("Temp File Cleaner Advisor", c.SourceReference));
+        }
+
+        var provider = new FakeContextProvider();
+        provider.CheckedItems.Add(new AssistantContextItem
+        {
+            ToolId = "TempFileCleaner",
+            ItemType = "TempLocation",
+            Title = "User Temp (C:)",
+            Metadata = new Dictionary<string, string>
+            {
+                ["Category"] = "User Temp",
+                ["Path"] = @"C:\Users\Test\AppData\Local\Temp",
+                ["FileCount"] = "120",
+                ["Size"] = "45 MB",
+                ["IsProtected"] = "No"
+            }
+        });
+        provider.CheckedItems.Add(new AssistantContextItem
+        {
+            ToolId = "TempFileCleaner",
+            ItemType = "TempLocation",
+            Title = "Downloads (C:)",
+            Metadata = new Dictionary<string, string>
+            {
+                ["Category"] = "Downloads",
+                ["Path"] = @"C:\Users\Test\Downloads",
+                ["FileCount"] = "12",
+                ["Size"] = "1.2 GB",
+                ["IsProtected"] = "No"
+            }
+        });
+        provider.CheckedItems.Add(new AssistantContextItem
+        {
+            ToolId = "TempFileCleaner",
+            ItemType = "TempLocation",
+            Title = "Windows Installer (C:)",
+            Metadata = new Dictionary<string, string>
+            {
+                ["Category"] = "Windows Installer",
+                ["Path"] = @"C:\Windows\Installer",
+                ["FileCount"] = "50",
+                ["Size"] = "800 MB",
+                ["IsProtected"] = "Yes",
+                ["ProtectionReason"] = "Required for uninstall/repair"
+            }
+        });
+
+        var checkedReply = engine.Ask("Will cleaning delete personal files or logins?", provider);
+        Assert.Equal(3, checkedReply.Cards.Count);
+        Assert.Equal(AssistantVerdict.SafeToDisable, checkedReply.Cards[0].Verdict);
+        Assert.StartsWith("No —", checkedReply.Cards[0].Summary);
+        Assert.Equal(AssistantVerdict.Caution, checkedReply.Cards[1].Verdict);
+        Assert.Equal(AssistantVerdict.Essential, checkedReply.Cards[2].Verdict);
+    }
+
+    [Fact]
+    public void AssistantEngine_ChuResults_ScansFailuresAndAllPassedCleanly()
+    {
+        var engine = new AssistantEngine();
+        var vm = new ToolkitGUI.ViewModels.ChuResultsViewModel();
+
+        foreach (var prompt in vm.QuickPrompts)
+        {
+            var r = engine.Ask(prompt, vm);
+            Assert.NotEmpty(r.Cards);
+            Assert.All(r.Cards, c => Assert.Equal("CHU Results Advisor", c.SourceReference));
+        }
+
+        // Inject a passing entry -> "Are there any hardware failures or warnings?" returns All Passed
+        vm.Entries.Clear();
+        vm.Entries.Add(new ToolkitGUI.ViewModels.ChuTestEntryViewModel(
+            new ToolkitGUI.Services.ChuCorrelatedEntry
+            {
+                Entry = new ToolkitGUI.Models.ChuTestEntry
+                {
+                    Category = "CPU",
+                    DisplayName = "MMX Test",
+                    Status = "PASS",
+                    Errors = 0
+                },
+                CatalogDisplayName = "MMX Test"
+            }));
+
+        var passReply = engine.Ask("Are there any hardware failures or warnings?", vm);
+        Assert.Single(passReply.Cards);
+        Assert.Equal("All Passed", passReply.Cards[0].VerdictLabel);
+
+        // Inject a failing Memory entry -> surfaces FAIL card recommending backup + replacement
+        vm.Entries.Add(new ToolkitGUI.ViewModels.ChuTestEntryViewModel(
+            new ToolkitGUI.Services.ChuCorrelatedEntry
+            {
+                Entry = new ToolkitGUI.Models.ChuTestEntry
+                {
+                    Category = "Memory",
+                    DisplayName = "Moving Inversion Test",
+                    Status = "FAIL",
+                    Errors = 4,
+                    Details = "Bit mismatch at 0x1A4000"
+                },
+                CatalogDisplayName = "Moving Inversion Test",
+                ShowDiagRepairLink = true,
+                HighlightContext = "Memory"
+            }));
+
+        var failReply = engine.Ask("Should I be worried about these results?", vm);
+        Assert.Single(failReply.Cards);
+        Assert.Equal(AssistantVerdict.Suspicious, failReply.Cards[0].Verdict);
+        Assert.StartsWith("Yes —", failReply.Cards[0].Summary);
+        Assert.Contains("backup", failReply.Cards[0].Recommendation, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void AssistantEngine_StorageRecovery_AllQuickPromptsAndCriticalFindingsWork()
+    {
+        var engine = new AssistantEngine();
+        var vm = new ToolkitGUI.ViewModels.StorageRecoveryViewModel();
+
+        foreach (var prompt in vm.QuickPrompts)
+        {
+            var r = engine.Ask(prompt, vm);
+            Assert.NotEmpty(r.Cards);
+            Assert.All(r.Cards, c => Assert.Equal("Storage Recovery Advisor", c.SourceReference));
+        }
+
+        var safetyReply = engine.Ask("Will inspecting or repairing erase my data?", vm);
+        Assert.Contains("read-only", safetyReply.Cards[0].Summary, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("snapshot", safetyReply.Cards[0].Recommendation, StringComparison.OrdinalIgnoreCase);
+
+        vm.Findings.Add(new ToolkitGUI.Models.StorageFindingRowViewModel
+        {
+            FindingId = "GPT-01",
+            Category = "GPT",
+            Title = "Damaged Primary GPT Header",
+            Status = "Damaged",
+            Severity = "Critical",
+            EvidenceSummary = "Primary GPT signature invalid at LBA 1; Backup GPT intact.",
+            Recommendation = "Restore Primary GPT from Backup GPT."
+        });
+
+        var critReply = engine.Ask("Are there any critical disk findings?", vm);
+        Assert.Single(critReply.Cards);
+        Assert.Equal(AssistantVerdict.Suspicious, critReply.Cards[0].Verdict);
+        Assert.Contains("Raw Metadata Snapshot", critReply.Cards[0].Recommendation, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void AssistantEngine_FileManager_ProtectsOsPathsAndFlagsSuspiciousTempExecutables()
+    {
+        var engine = new AssistantEngine();
+        var provider = new FakeContextProvider();
+
+        provider.CheckedItems.Add(new AssistantContextItem
+        {
+            ToolId = "FileManager",
+            ItemType = "FileItem",
+            Title = "kernel32.dll",
+            Metadata = new Dictionary<string, string>
+            {
+                ["Path"] = @"C:\Windows\System32\kernel32.dll",
+                ["IsDirectory"] = "No",
+                ["Extension"] = ".dll"
+            }
+        });
+        provider.CheckedItems.Add(new AssistantContextItem
+        {
+            ToolId = "FileManager",
+            ItemType = "FileItem",
+            Title = "bootmgr",
+            Metadata = new Dictionary<string, string>
+            {
+                ["Path"] = @"C:\bootmgr",
+                ["IsDirectory"] = "No"
+            }
+        });
+        provider.CheckedItems.Add(new AssistantContextItem
+        {
+            ToolId = "FileManager",
+            ItemType = "FileItem",
+            Title = "debug.log",
+            Metadata = new Dictionary<string, string>
+            {
+                ["Path"] = @"C:\Users\Test\AppData\Local\Temp\debug.log",
+                ["IsDirectory"] = "No",
+                ["Extension"] = ".log"
+            }
+        });
+        provider.CheckedItems.Add(new AssistantContextItem
+        {
+            ToolId = "FileManager",
+            ItemType = "FileItem",
+            Title = "dropper.ps1",
+            Metadata = new Dictionary<string, string>
+            {
+                ["Path"] = @"C:\Users\Test\AppData\Local\Temp\dropper.ps1",
+                ["IsDirectory"] = "No",
+                ["Extension"] = ".ps1"
+            }
+        });
+
+        var response = engine.Ask("Are checked files safe to delete?", provider);
+        Assert.Equal(4, response.Cards.Count);
+        Assert.Equal(AssistantVerdict.Essential, response.Cards[0].Verdict);
+        Assert.Equal("Do Not Delete", response.Cards[0].VerdictLabel);
+        Assert.Equal(AssistantVerdict.Essential, response.Cards[1].Verdict);
+        Assert.Equal(AssistantVerdict.SafeToDisable, response.Cards[2].Verdict);
+        Assert.Equal("Safe to Delete", response.Cards[2].VerdictLabel);
+        Assert.Equal(AssistantVerdict.Suspicious, response.Cards[3].Verdict);
+        Assert.Equal("Review / Suspicious", response.Cards[3].VerdictLabel);
+
+        provider.CheckedItems.Clear();
+        provider.CheckedItems.Add(new AssistantContextItem
+        {
+            ToolId = "FileManager",
+            ItemType = "FileItem",
+            Title = "$RECYCLE.BIN",
+            Metadata = new Dictionary<string, string>
+            {
+                ["Path"] = @"F:\$RECYCLE.BIN",
+                ["IsDirectory"] = "Yes"
+            }
+        });
+        provider.CheckedItems.Add(new AssistantContextItem
+        {
+            ToolId = "FileManager",
+            ItemType = "FileItem",
+            Title = "System Volume Information",
+            Metadata = new Dictionary<string, string>
+            {
+                ["Path"] = @"F:\System Volume Information",
+                ["IsDirectory"] = "Yes"
+            }
+        });
+
+        var specialReply = engine.Ask("Are checked folders safe to delete?", provider);
+        Assert.Equal(2, specialReply.Cards.Count);
+        Assert.Equal(AssistantVerdict.Caution, specialReply.Cards[0].Verdict);
+        Assert.Contains(specialReply.Cards[0].Evidence, e => e.Contains(@"F:\$RECYCLE.BIN", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(AssistantVerdict.Essential, specialReply.Cards[1].Verdict);
+        Assert.Equal("Do Not Delete", specialReply.Cards[1].VerdictLabel);
+
+        provider.CheckedItems.Clear();
+        provider.CheckedItems.Add(new AssistantContextItem
+        {
+            ToolId = "FileManager",
+            ItemType = "FileItem",
+            Title = "00e256a1-359e-404f-bcff-4ab3eb2a8161",
+            Metadata = new Dictionary<string, string>
+            {
+                ["Path"] = @"C:\Users\Test\AppData\Local\Temp\00e256a1-359e-404f-bcff-4ab3eb2a8161",
+                ["IsDirectory"] = "Yes",
+                ["Size"] = "0 B"
+            }
+        });
+
+        var tempDirReply = engine.Ask("Are checked folders safe to delete?", provider);
+        Assert.Single(tempDirReply.Cards);
+        Assert.Equal(AssistantVerdict.SafeToDisable, tempDirReply.Cards[0].Verdict);
+        Assert.Equal("Safe to Delete", tempDirReply.Cards[0].VerdictLabel);
+    }
+
+    [Fact]
+    public void RecycleBinMetadataHelper_ParsesWindows10AndLegacyIndexFiles()
+    {
+        Assert.True(ToolkitGUI.Services.RecycleBinMetadataHelper.IsRecycleBinUserFolder(@"D:\$RECYCLE.BIN\S-1-5-21-123-1001"));
+        Assert.False(ToolkitGUI.Services.RecycleBinMetadataHelper.IsRecycleBinUserFolder(@"D:\Documents"));
+
+        // Version 2 (Windows 10/11): 8-byte version(2) + 8-byte size + 8-byte filetime + 4-byte charCount + UTF-16LE path
+        string v2Path = @"D:\Projects\notes.txt";
+        byte[] v2PathBytes = System.Text.Encoding.Unicode.GetBytes(v2Path + "\0");
+        byte[] v2 = new byte[28 + v2PathBytes.Length];
+        BitConverter.GetBytes(2L).CopyTo(v2, 0);
+        BitConverter.GetBytes(2048L).CopyTo(v2, 8);
+        BitConverter.GetBytes(DateTime.UtcNow.ToFileTimeUtc()).CopyTo(v2, 16);
+        BitConverter.GetBytes(v2Path.Length + 1).CopyTo(v2, 24);
+        v2PathBytes.CopyTo(v2, 28);
+
+        Assert.True(ToolkitGUI.Services.RecycleBinMetadataHelper.TryParseIndexBytes(v2, out var meta2));
+        Assert.NotNull(meta2);
+        Assert.Equal("notes.txt", meta2!.OriginalName);
+        Assert.Equal(@"D:\Projects", meta2.OriginalDirectory);
+        Assert.Equal(2048L, meta2.OriginalSize);
+
+        // Version 1 (Vista/7/8): 8-byte version(1) + 8-byte size + 8-byte filetime + UTF-16LE path
+        string v1Path = @"C:\Temp\old.log";
+        byte[] v1PathBytes = System.Text.Encoding.Unicode.GetBytes(v1Path + "\0");
+        byte[] v1 = new byte[24 + v1PathBytes.Length];
+        BitConverter.GetBytes(1L).CopyTo(v1, 0);
+        BitConverter.GetBytes(512L).CopyTo(v1, 8);
+        BitConverter.GetBytes(DateTime.UtcNow.ToFileTimeUtc()).CopyTo(v1, 16);
+        v1PathBytes.CopyTo(v1, 24);
+
+        Assert.True(ToolkitGUI.Services.RecycleBinMetadataHelper.TryParseIndexBytes(v1, out var meta1));
+        Assert.NotNull(meta1);
+        Assert.Equal("old.log", meta1!.OriginalName);
+        Assert.Equal(@"C:\Temp", meta1.OriginalDirectory);
+    }
+
+    [Fact]
+    public void KnowledgeBaseService_TechnicianFaq_AnswersRealWorldFollowUpQuestions()
+    {
+        var kb = new KnowledgeBaseService();
+
+        var lsp = kb.Search("what happens when third-party VPN/proxy/firewall LSP hooks are removed?", "FastFixes");
+        Assert.NotEmpty(lsp);
+        Assert.Contains("Winsock", lsp[0].Title + " " + lsp[0].Summary, StringComparison.OrdinalIgnoreCase);
+
+        var recycle = kb.Search("why are files in $RECYCLE.BIN named $I and $R?", "FileManager");
+        Assert.NotEmpty(recycle);
+        Assert.Contains("$I", recycle[0].Summary, StringComparison.OrdinalIgnoreCase);
+
+        var guid = kb.Search("why are there empty 0 B GUID folders in Temp?", "FileManager");
+        Assert.NotEmpty(guid);
+        Assert.Contains("GUID", guid[0].Title + " " + guid[0].Summary, StringComparison.OrdinalIgnoreCase);
+
+        var chuVsDiag = kb.Search("what is the difference between CHU Pre-Boot and Windows Diag & Repair?", "DiagAndRepair");
+        Assert.NotEmpty(chuVsDiag);
+        Assert.Contains("CHU", chuVsDiag[0].Title, StringComparison.OrdinalIgnoreCase);
+
+        var quarantine = kb.Search("how do I restore a file from CST Quarantine?", "MalwareCleanup");
+        Assert.NotEmpty(quarantine);
+        Assert.Contains("Quarantine", quarantine[0].Title + " " + quarantine[0].Summary, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void StartupEntryAdvisor_OneDriveRunOnceCleanup_IsNotFlaggedAsSuspicious()
+    {
+        var advisor = new StartupEntryAdvisor();
+        var entry = new ToolkitGUI.Models.StartupEntry
+        {
+            Name = "Delete Cached Update Binary",
+            FilePath = @"C:\WINDOWS\system32\cmd.exe /q /c del /q ""C:\Program Files\Microsoft OneDrive\Update\OneDriveSetup.exe""",
+            SourceGroup = @"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\RunOnce",
+            Publisher = "Microsoft Corporation",
+            IsSigned = true,
+            SignedBy = "Microsoft Corporation",
+            IsHijackSuspicious = true,
+            HasAnalysisWarning = false,
+            IsDeviated = false
+        };
+
+        var card = advisor.EvaluateStartupEntry(entry);
+        Assert.Equal(AssistantVerdict.SafeToDisable, card.Verdict);
+        Assert.Contains("OneDrive", card.Summary, StringComparison.OrdinalIgnoreCase);
+    }
 }

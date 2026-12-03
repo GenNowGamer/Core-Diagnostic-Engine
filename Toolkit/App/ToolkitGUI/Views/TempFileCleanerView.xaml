@@ -10,6 +10,12 @@
     </views:WorkflowViewBase.Resources>
 
     <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+
+    <Grid Grid.Column="0">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
@@ -34,6 +40,9 @@
                     <Button Content="🗑  Clean Selected" Style="{StaticResource ActionButtonStyle}"
                             Command="{Binding CleanCommand}" Padding="18,9" Margin="0,0,0,6"
                             IsEnabled="{Binding CanOperate}"/>
+                    <Button x:Name="AskAssistantButton" Content="💬  Ask Assistant"
+                            Style="{StaticResource ActionButtonStyle}"
+                            Click="AskAssistant_Click" Padding="14,9" Margin="8,0,0,6"/>
                 </controls:ResponsiveToolbar>
             </Grid>
         </Border>
@@ -279,5 +288,10 @@
                        FontWeight="SemiBold"
                        Foreground="{DynamicResource TextSecondaryBrush}"/>
         </Border>
+    </Grid>
+    <controls:AssistantDrawerControl x:Name="AssistantDrawer"
+                                     Grid.Column="1"
+                                     Width="380"
+                                     Visibility="Collapsed"/>
     </Grid>
 </views:WorkflowViewBase>

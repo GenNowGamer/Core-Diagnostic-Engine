@@ -251,6 +251,16 @@ namespace ToolkitGUI.Services.Assistant
                 "SmartAttribute" => _toolAdvisor.EvaluateSmartAttribute(item, userQuery),
                 "HealthFinding" => _toolAdvisor.EvaluateHealthFinding(item, userQuery),
                 "CstFinding" => _toolAdvisor.EvaluateCstFinding(item, userQuery),
+                "FastFix" => _toolAdvisor.EvaluateFastFix(item, userQuery),
+                "BackupTool" => _toolAdvisor.EvaluateBackupTool(item, userQuery),
+                "PostOpTool" => _toolAdvisor.EvaluatePostOpTool(item, userQuery),
+                "DiagGuide" => _toolAdvisor.EvaluateDiagItem(item, userQuery),
+                "DiagTest" => _toolAdvisor.EvaluateDiagItem(item, userQuery),
+                "LibraryTool" => _toolAdvisor.EvaluateLibraryTool(item, userQuery),
+                "TempLocation" => _toolAdvisor.EvaluateTempLocation(item, userQuery),
+                "ChuResult" => _toolAdvisor.EvaluateChuResult(item, userQuery),
+                "StorageFinding" => _toolAdvisor.EvaluateStorageFinding(item, userQuery),
+                "FileItem" => _toolAdvisor.EvaluateFileItem(item, userQuery),
                 _ => new AssistantResponseCard
                 {
                     Title = item.Title,

@@ -56,6 +56,28 @@ namespace ToolkitGUI.Services.Assistant
             if (entry.IsDeviated && !string.IsNullOrWhiteSpace(entry.DeviationReason))
                 evidence.Add($"Deviation: {entry.DeviationReason}");
 
+            // 0. Known-benign Microsoft OneDrive RunOnce post-update cleanup (trips generic cmd-in-RunOnce heuristic)
+            var cmdCombined = $"{entry.FilePath} {entry.OriginalData}";
+            if (!entry.HasAnalysisWarning && !entry.IsDeviated
+                && entry.Name.Contains("Delete Cached", StringComparison.OrdinalIgnoreCase)
+                && entry.Name.Contains("Update Binary", StringComparison.OrdinalIgnoreCase)
+                && cmdCombined.Contains("Microsoft OneDrive", StringComparison.OrdinalIgnoreCase)
+                && cmdCombined.Contains("OneDriveSetup.exe", StringComparison.OrdinalIgnoreCase)
+                && cmdCombined.Contains("cmd.exe", StringComparison.OrdinalIgnoreCase)
+                && cmdCombined.Contains("del", StringComparison.OrdinalIgnoreCase))
+            {
+                return new AssistantResponseCard
+                {
+                    Title = entry.Name,
+                    Verdict = AssistantVerdict.SafeToDisable,
+                    VerdictLabel = FormatVerdict(AssistantVerdict.SafeToDisable),
+                    Summary = "Legitimate Microsoft OneDrive post-update cleanup task (RunOnce). It deletes the leftover OneDriveSetup.exe installer after an update; generic cmd.exe-in-RunOnce heuristics can false-positive on it.",
+                    Evidence = evidence,
+                    Recommendation = "Benign — safe to leave alone (it runs once and removes itself) or disable/delete if OneDrive is not used. No malware scan needed.",
+                    SourceReference = "Startup Manager Known-Benign Guard"
+                };
+            }
+
             // 1. High-priority safety / hijack flags from CDE's own live inspection
             if (entry.IsHijackSuspicious || entry.HasAnalysisWarning || entry.IsDeviated)
             {

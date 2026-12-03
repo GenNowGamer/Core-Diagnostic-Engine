@@ -14,12 +14,13 @@ using CdeRecovery.Core.Imaging;
 using CdeRecovery.Core.Models;
 using Microsoft.Win32;
 using ToolkitGUI.Models;
+using ToolkitGUI.Models.Assistant;
 using ToolkitGUI.Services;
 using WinForms = System.Windows.Forms;
 
 namespace ToolkitGUI.ViewModels
 {
-    public sealed class StorageRecoveryViewModel : INotifyPropertyChanged
+    public sealed class StorageRecoveryViewModel : INotifyPropertyChanged, IAssistantContextProvider
     {
         private StorageTargetChoice? _selectedTarget;
         private StorageRecoveryAssessment? _currentAssessment;
@@ -1421,6 +1422,177 @@ namespace ToolkitGUI.ViewModels
         public event PropertyChangedEventHandler? PropertyChanged;
         private void OnPropertyChanged([CallerMemberName] string? name = null) =>
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+
+        // ─── Assistant Context ────────────────────────────────────────────────────
+
+        public string ToolId => "StorageRecovery";
+
+        public string ToolDisplayName => "Storage Recovery";
+
+        public IReadOnlyList<string> QuickPrompts => new[]
+        {
+            "Will inspecting or repairing erase my data?",
+            "Why take a raw metadata snapshot first?",
+            "Explain GPT, MBR, and NTFS VBR errors",
+            "Are there any critical disk findings?"
+        };
+
+        public event EventHandler? ContextChanged;
+
+        public IReadOnlyList<AssistantContextItem> GetCheckedItems() => Array.Empty<AssistantContextItem>();
+
+        public IReadOnlyList<AssistantContextItem> GetAllItems()
+            => Findings.Select(ToAssistantItem).ToList();
+
+        public IReadOnlyList<AssistantContextItem> FindItemsByName(string query)
+        {
+            if (string.IsNullOrWhiteSpace(query))
+                return Array.Empty<AssistantContextItem>();
+
+            var needle = query.Trim();
+
+            var direct = Findings
+                .Where(f => (!string.IsNullOrWhiteSpace(f.Title) &&
+                             (f.Title.Contains(needle, StringComparison.OrdinalIgnoreCase) ||
+                              needle.Contains(f.Title, StringComparison.OrdinalIgnoreCase)))
+                         || (!string.IsNullOrWhiteSpace(f.Category) &&
+                             f.Category.Contains(needle, StringComparison.OrdinalIgnoreCase))
+                         || (!string.IsNullOrWhiteSpace(f.FindingId) &&
+                             f.FindingId.Contains(needle, StringComparison.OrdinalIgnoreCase)))
+                .Select(ToAssistantItem)
+                .ToList();
+
+            if (direct.Count > 0)
+                return direct;
+
+            string hasSnapshot = _lastSnapshot != null ? "Yes" : "No";
+
+            if (needle.Contains("erase", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("lose data", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("delete", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("read-only", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("readonly", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("safe", StringComparison.OrdinalIgnoreCase))
+            {
+                return new[]
+                {
+                    new AssistantContextItem
+                    {
+                        ToolId = "StorageRecovery",
+                        ItemType = "StorageFinding",
+                        Title = "Data Safety: Read-Only Inspection vs. Guided Repair",
+                        Metadata = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                        {
+                            ["Key"] = "DataSafetyGuide",
+                            ["HasSnapshot"] = hasSnapshot
+                        }
+                    }
+                };
+            }
+
+            if (needle.Contains("snapshot", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("backup", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("before repair", StringComparison.OrdinalIgnoreCase))
+            {
+                return new[]
+                {
+                    new AssistantContextItem
+                    {
+                        ToolId = "StorageRecovery",
+                        ItemType = "StorageFinding",
+                        Title = "Why Take a Raw Metadata Snapshot First",
+                        Metadata = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                        {
+                            ["Key"] = "SnapshotGuide",
+                            ["HasSnapshot"] = hasSnapshot
+                        }
+                    }
+                };
+            }
+
+            if (needle.Contains("gpt", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("mbr", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("vbr", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("boot sector", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("mft", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("bitlocker", StringComparison.OrdinalIgnoreCase))
+            {
+                return new[]
+                {
+                    new AssistantContextItem
+                    {
+                        ToolId = "StorageRecovery",
+                        ItemType = "StorageFinding",
+                        Title = "GPT, MBR, NTFS VBR & $MFT Explained",
+                        Metadata = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                        {
+                            ["Key"] = "StructureGuide"
+                        }
+                    }
+                };
+            }
+
+            if (needle.Contains("critical", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("fail", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("error", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("finding", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("issue", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("worried", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("concern", StringComparison.OrdinalIgnoreCase))
+            {
+                var flagged = Findings
+                    .Where(f => f.Severity.Contains("Critical", StringComparison.OrdinalIgnoreCase)
+                             || f.Severity.Contains("Error", StringComparison.OrdinalIgnoreCase)
+                             || f.Severity.Contains("Fail", StringComparison.OrdinalIgnoreCase)
+                             || f.Severity.Contains("Warn", StringComparison.OrdinalIgnoreCase)
+                             || f.Status.Contains("Damaged", StringComparison.OrdinalIgnoreCase)
+                             || f.Status.Contains("Corrupt", StringComparison.OrdinalIgnoreCase)
+                             || f.Status.Contains("Fail", StringComparison.OrdinalIgnoreCase))
+                    .Select(ToAssistantItem)
+                    .ToList();
+
+                if (flagged.Count > 0)
+                    return flagged;
+
+                return new[]
+                {
+                    new AssistantContextItem
+                    {
+                        ToolId = "StorageRecovery",
+                        ItemType = "StorageFinding",
+                        Title = "Storage Findings Summary",
+                        Metadata = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                        {
+                            ["Key"] = "FindingsSummary",
+                            ["OverallVerdict"] = OverallVerdict,
+                            ["FindingsCount"] = Findings.Count.ToString(),
+                            ["HasSnapshot"] = hasSnapshot
+                        }
+                    }
+                };
+            }
+
+            return Array.Empty<AssistantContextItem>();
+        }
+
+        private static AssistantContextItem ToAssistantItem(StorageFindingRowViewModel f) => new()
+        {
+            ToolId = "StorageRecovery",
+            ItemType = "StorageFinding",
+            Title = f.Title,
+            Subtitle = $"{f.Category} · {f.Status}",
+            Metadata = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["Category"] = f.Category,
+                ["Status"] = f.Status,
+                ["Severity"] = f.Severity,
+                ["Classification"] = f.Classification,
+                ["Offset"] = f.OffsetDisplay,
+                ["Evidence"] = f.EvidenceSummary,
+                ["Recommendation"] = f.Recommendation
+            },
+            SourceObject = f
+        };
     }
 
     public sealed class ImagingScopeOption

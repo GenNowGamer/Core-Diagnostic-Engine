@@ -1,4 +1,5 @@
 using System.Windows;
+using ToolkitGUI.Models.Assistant;
 using ToolkitGUI.Services;
 using ToolkitGUI.ViewModels;
 
@@ -6,7 +7,17 @@ namespace ToolkitGUI.Views
 {
     public partial class ChuResultsView : WorkflowViewBase
     {
-        public ChuResultsView() => InitializeComponent();
+        public ChuResultsView()
+        {
+            InitializeComponent();
+            Loaded += (_, _) =>
+            {
+                if (DataContext is IAssistantContextProvider provider)
+                    AssistantDrawer.BindContext(provider);
+            };
+        }
+
+        private void AskAssistant_Click(object sender, RoutedEventArgs e) => AssistantDrawer.Toggle();
 
         private void RefreshBtn_Click(object sender, RoutedEventArgs e)
         {

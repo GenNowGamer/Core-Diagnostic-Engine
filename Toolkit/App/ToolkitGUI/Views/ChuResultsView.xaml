@@ -12,6 +12,12 @@
         <vm:ChuResultsViewModel/>
     </views:WorkflowViewBase.DataContext>
     <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+
+    <Grid Grid.Column="0">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
@@ -25,9 +31,13 @@
                     <TextBlock Text="Core Hardware Utility results written to CDEDATA during last boot diagnostic."
                                FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,0"/>
                 </StackPanel>
-                <Button Content="↻  Refresh" Style="{StaticResource ActionButtonStyle}"
-                        HorizontalAlignment="Right" VerticalAlignment="Center"
-                        Click="RefreshBtn_Click" Padding="20,10"/>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button Content="↻  Refresh" Style="{StaticResource ActionButtonStyle}"
+                            Click="RefreshBtn_Click" Padding="20,10" Margin="0,0,8,0"/>
+                    <Button x:Name="AskAssistantButton" Content="💬  Ask Assistant"
+                            Style="{StaticResource ActionButtonStyle}"
+                            Click="AskAssistant_Click" Padding="14,10"/>
+                </StackPanel>
             </Grid>
         </Border>
 
@@ -189,5 +199,10 @@
             </ScrollViewer>
 
         </Grid>
+    </Grid>
+    <controls:AssistantDrawerControl x:Name="AssistantDrawer"
+                                     Grid.Column="1"
+                                     Width="380"
+                                     Visibility="Collapsed"/>
     </Grid>
 </views:WorkflowViewBase>

@@ -1071,7 +1071,8 @@ function Test-PostOpStartupSuspicious {
         [bool]$TargetExists,
         [string]$EntryType = '',
         [bool]$IsWinlogonDeviated = $false,
-        [string]$WinlogonDeviationReason = ''
+        [string]$WinlogonDeviationReason = '',
+        [string]$CommandLine = ''
     )
 
     $reasons = [System.Collections.Generic.List[string]]::new()
@@ -1081,19 +1082,31 @@ function Test-PostOpStartupSuspicious {
         $reasons.Add("winlogon: $detail") | Out-Null
     }
 
-    # Signed Microsoft installer/cleanup RunOnce entries in Program Files (e.g. Edge/Copilot post-update cleanup)
+    # Signed Microsoft installer/cleanup RunOnce entries in Program Files (e.g. Edge/Copilot/OneDrive post-update cleanup)
     # are normal self-deleting maintenance tasks, not suspicious persistence.
+    $isDirectMsRunOnceInstaller = (
+        ($ResolvedPath -match '(?i)^[A-Za-z]:\\Program Files( \(x86\))?\\Microsoft[^\\]*\\') -and
+        (
+            ($ResolvedPath -match '(?i)\\Installer\\[^\\]+\.exe$') -or
+            ($Name -match '(?i)(cleanup|setup|install|update)' -and $ResolvedPath -match '(?i)\\[^\\]*(setup|install|cleanup|update)[^\\]*\.exe$')
+        )
+    )
+
+    $isSafeMsCmdRunOnceCleanup = (
+        ($ResolvedPath -match '(?i)\\cmd\.exe$') -and
+        (-not [string]::IsNullOrWhiteSpace($CommandLine)) -and
+        ($CommandLine -match '(?i)\bcmd(\.exe)?\b.*/c\s+(del|erase|rmdir|rd)\b') -and
+        ($CommandLine -match '(?i)[A-Za-z]:\\Program Files( \(x86\))?\\Microsoft[^\\]*\\') -and
+        ($CommandLine -notmatch '(?i)([&|;]|powershell|pwsh|http://|https://|certutil|mshta|wscript|cscript|rundll32|\\Temp\\|\\AppData\\)')
+    )
+
     $isTrustedMicrosoftRunOnceInstaller = (
         $IsRunOnce -and
         $IsSigned -and
         $TargetExists -and
         $RiskBand -eq 'Safe' -and
         ($Publisher -match '(?i)Microsoft') -and
-        ($ResolvedPath -match '(?i)^[A-Za-z]:\\Program Files( \(x86\))?\\Microsoft\\') -and
-        (
-            ($ResolvedPath -match '(?i)\\Installer\\[^\\]+\.exe$') -or
-            ($Name -match '(?i)(cleanup|setup|install|update)' -and $ResolvedPath -match '(?i)\\[^\\]*(setup|install|cleanup|update)[^\\]*\.exe$')
-        )
+        ($isDirectMsRunOnceInstaller -or $isSafeMsCmdRunOnceCleanup)
     )
 
     if ($IsRunOnce -and -not $isTrustedMicrosoftRunOnceInstaller) {

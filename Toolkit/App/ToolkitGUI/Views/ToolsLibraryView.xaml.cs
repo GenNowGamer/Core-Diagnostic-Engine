@@ -13,11 +13,12 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Xml.Linq;
+using ToolkitGUI.Models.Assistant;
 using ToolkitGUI.ViewModels;
 
 namespace ToolkitGUI.Views
 {
-    public partial class ToolsLibraryView : UserControl
+    public partial class ToolsLibraryView : UserControl, IAssistantContextProvider
     {
         private readonly List<ToolCategory> _categories = new();
         private readonly Dictionary<string, ManifestEntry> _manifestByPath = new(StringComparer.OrdinalIgnoreCase);
@@ -32,7 +33,10 @@ namespace ToolkitGUI.Views
         {
             InitializeComponent();
             LoadToolCatalog();
+            AssistantDrawer.BindContext(this);
         }
+
+        private void AskAssistant_Click(object sender, RoutedEventArgs e) => AssistantDrawer.Toggle();
 
         private static string ToolsRoot => FindToolsRoot() ?? Path.GetFullPath(Path.Combine(
             AppDomain.CurrentDomain.BaseDirectory,
@@ -119,6 +123,7 @@ namespace ToolkitGUI.Views
                 _categories.AddRange(categories);
                 BuildCategoryButtons();
                 RenderToolGroups();
+                ContextChanged?.Invoke(this, EventArgs.Empty);
             }
             catch (Exception ex)
             {
@@ -1839,5 +1844,179 @@ namespace ToolkitGUI.Views
             public string? Sha256 { get; init; }
             public string? DownloadDirectUrl { get; init; }
         }
+
+        // ─── Assistant Context ────────────────────────────────────────────────────
+
+        public string ToolId => "ToolsLibrary";
+
+        public string ToolDisplayName => "Tools Library";
+
+        public IReadOnlyList<string> QuickPrompts => new[]
+        {
+            "Which tool tests RAM or hardware pre-boot?",
+            "Which tools work offline in WinPE?",
+            "How do I enable Offline Administrator?",
+            "Does Firefox work in WinPE?"
+        };
+
+        public event EventHandler? ContextChanged;
+
+        public IReadOnlyList<AssistantContextItem> GetCheckedItems() => Array.Empty<AssistantContextItem>();
+
+        public IReadOnlyList<AssistantContextItem> GetAllItems()
+            => _categories
+                .SelectMany(c => c.Tools.Select(t => ToAssistantItem(c.Name, t)))
+                .ToList();
+
+        public IReadOnlyList<AssistantContextItem> FindItemsByName(string query)
+        {
+            if (string.IsNullOrWhiteSpace(query) || _categories.Count == 0)
+                return Array.Empty<AssistantContextItem>();
+
+            var needle = query.Trim();
+            var allTools = _categories
+                .SelectMany(c => c.Tools.Select(t => (Category: c.Name, Tool: t)))
+                .ToList();
+
+            var direct = allTools
+                .Where(x =>
+                {
+                    if (string.IsNullOrWhiteSpace(x.Tool.Name))
+                        return false;
+                    var baseName = x.Tool.Name.Split('(')[0].Trim();
+                    return x.Tool.Name.Contains(needle, StringComparison.OrdinalIgnoreCase)
+                        || needle.Contains(x.Tool.Name, StringComparison.OrdinalIgnoreCase)
+                        || (baseName.Length >= 4 && needle.Contains(baseName, StringComparison.OrdinalIgnoreCase));
+                })
+                .Select(x => ToAssistantItem(x.Category, x.Tool))
+                .ToList();
+
+            if (direct.Count > 0)
+                return direct;
+
+            if (needle.Contains("winpe", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("offline", StringComparison.OrdinalIgnoreCase))
+            {
+                var fullSupport = allTools
+                    .Where(x => x.Tool.WinPESupport.Equals("full", StringComparison.OrdinalIgnoreCase)
+                             || x.Tool.WinPESupport.Equals("yes", StringComparison.OrdinalIgnoreCase)
+                             || x.Tool.WinPESupport.Equals("supported", StringComparison.OrdinalIgnoreCase))
+                    .Select(x => ToAssistantItem(x.Category, x.Tool))
+                    .Take(5)
+                    .ToList();
+
+                if (fullSupport.Count > 0)
+                    return fullSupport;
+
+                return allTools
+                    .Where(x => !x.Tool.WinPESupport.Equals("none", StringComparison.OrdinalIgnoreCase))
+                    .Select(x => ToAssistantItem(x.Category, x.Tool))
+                    .Take(5)
+                    .ToList();
+            }
+
+            var stopWords = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "which", "what", "tool", "tools", "should", "use", "for", "the", "and",
+                "does", "work", "can", "help", "with", "check", "checks", "scan", "scans",
+                "how", "enable", "tests", "test"
+            };
+
+            var rawTokens = needle
+                .Split(new[] { ' ', ',', '.', '?', '!', '/', '-', ':', ';' }, StringSplitOptions.RemoveEmptyEntries)
+                .Where(w => w.Length >= 3 && !stopWords.Contains(w))
+                .ToList();
+
+            var expandedTokens = new HashSet<string>(rawTokens, StringComparer.OrdinalIgnoreCase);
+            foreach (var token in rawTokens)
+            {
+                if (token.Equals("ram", StringComparison.OrdinalIgnoreCase) ||
+                    token.Equals("memory", StringComparison.OrdinalIgnoreCase) ||
+                    token.Equals("pre-boot", StringComparison.OrdinalIgnoreCase) ||
+                    token.Equals("preboot", StringComparison.OrdinalIgnoreCase) ||
+                    token.Equals("uefi", StringComparison.OrdinalIgnoreCase) ||
+                    token.Equals("hardware", StringComparison.OrdinalIgnoreCase))
+                {
+                    expandedTokens.Add("memory");
+                    expandedTokens.Add("memtest");
+                    expandedTokens.Add("hardware");
+                    expandedTokens.Add("uefi");
+                    expandedTokens.Add("diagnostic");
+                    expandedTokens.Add("boot");
+                }
+                else if (token.Equals("admin", StringComparison.OrdinalIgnoreCase) ||
+                         token.Equals("administrator", StringComparison.OrdinalIgnoreCase) ||
+                         token.Equals("account", StringComparison.OrdinalIgnoreCase) ||
+                         token.Equals("password", StringComparison.OrdinalIgnoreCase))
+                {
+                    expandedTokens.Add("administrator");
+                    expandedTokens.Add("account");
+                    expandedTokens.Add("offline");
+                    expandedTokens.Add("sam");
+                }
+                else if (token.Equals("browser", StringComparison.OrdinalIgnoreCase) ||
+                         token.Equals("firefox", StringComparison.OrdinalIgnoreCase) ||
+                         token.Equals("internet", StringComparison.OrdinalIgnoreCase) ||
+                         token.Equals("web", StringComparison.OrdinalIgnoreCase))
+                {
+                    expandedTokens.Add("firefox");
+                    expandedTokens.Add("browser");
+                    expandedTokens.Add("web");
+                    expandedTokens.Add("network");
+                }
+                else if (token.Equals("smart", StringComparison.OrdinalIgnoreCase) ||
+                         token.Equals("disk", StringComparison.OrdinalIgnoreCase) ||
+                         token.Equals("drive", StringComparison.OrdinalIgnoreCase))
+                {
+                    expandedTokens.Add("disk");
+                    expandedTokens.Add("drive");
+                    expandedTokens.Add("storage");
+                    expandedTokens.Add("smart");
+                    expandedTokens.Add("crystal");
+                    expandedTokens.Add("partition");
+                }
+            }
+
+            if (expandedTokens.Count == 0)
+                return Array.Empty<AssistantContextItem>();
+
+            var scored = allTools
+                .Select(x =>
+                {
+                    int score = 0;
+                    foreach (var t in expandedTokens)
+                    {
+                        if (x.Tool.Name.Contains(t, StringComparison.OrdinalIgnoreCase)) score += 3;
+                        if (x.Category.Contains(t, StringComparison.OrdinalIgnoreCase)) score += 2;
+                        if (x.Tool.Description.Contains(t, StringComparison.OrdinalIgnoreCase)) score += 1;
+                    }
+                    return (Item: x, Score: score);
+                })
+                .Where(s => s.Score > 0)
+                .OrderByDescending(s => s.Score)
+                .Take(3)
+                .Select(s => ToAssistantItem(s.Item.Category, s.Item.Tool))
+                .ToList();
+
+            return scored;
+        }
+
+        private static AssistantContextItem ToAssistantItem(string category, ToolEntry tool) => new()
+        {
+            ToolId = "ToolsLibrary",
+            ItemType = "LibraryTool",
+            Title = tool.Name,
+            Subtitle = $"{category} · {tool.Description}",
+            Metadata = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["Category"] = category,
+                ["Description"] = tool.Description,
+                ["WinPESupport"] = tool.WinPESupport,
+                ["RequiresAdmin"] = tool.RequiresAdmin ? "Yes" : "No",
+                ["RequiresNetwork"] = tool.RequiresNetwork ? "Yes" : "No",
+                ["ExecutionMode"] = tool.ExecutionMode.ToString()
+            },
+            SourceObject = tool
+        };
     }
 }

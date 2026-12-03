@@ -13,12 +13,13 @@ using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
+using ToolkitGUI.Models.Assistant;
 using ToolkitGUI.Services;
 using ToolkitGUI.ViewModels;
 
 namespace ToolkitGUI.Views
 {
-    public partial class FileManagerView : UserControl
+    public partial class FileManagerView : UserControl, IAssistantContextProvider
     {
         private enum Pane { Top, Bottom }
 
@@ -48,6 +49,7 @@ namespace ToolkitGUI.Views
             AttachColumnHeaderSorting(BottomItemsListView, Pane.Bottom);
             AttachPaneFocusTracking(TopItemsListView, Pane.Top);
             AttachPaneFocusTracking(BottomItemsListView, Pane.Bottom);
+            AssistantDrawer.BindContext(this);
             AttachPaneFocusTracking(TopFolderTree, Pane.Top);
             AttachPaneFocusTracking(BottomFolderTree, Pane.Bottom);
             _topPath = string.Empty;
@@ -1711,6 +1713,83 @@ namespace ToolkitGUI.Views
                         warning ??= $"File enumeration warning: {ex.Message}";
                     }
 
+                    if (RecycleBinMetadataHelper.IsRecycleBinUserFolder(path))
+                    {
+                        var metaBySuffix = new Dictionary<string, RecycleBinMetadata>(StringComparer.OrdinalIgnoreCase);
+                        foreach (var f in fls)
+                        {
+                            if (f.Name.StartsWith("$I", StringComparison.OrdinalIgnoreCase) && f.Name.Length > 2)
+                            {
+                                var suffix = f.Name.Substring(2);
+                                if (RecycleBinMetadataHelper.TryParseIndexFile(f.FullPath, out var meta) && meta != null)
+                                    metaBySuffix[suffix] = meta;
+                            }
+                        }
+
+                        var rSuffixes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                        foreach (var d in dirs)
+                        {
+                            if (d.Name.StartsWith("$R", StringComparison.OrdinalIgnoreCase) && d.Name.Length > 2)
+                                rSuffixes.Add(d.Name.Substring(2));
+                        }
+                        foreach (var f in fls)
+                        {
+                            if (f.Name.StartsWith("$R", StringComparison.OrdinalIgnoreCase) && f.Name.Length > 2)
+                                rSuffixes.Add(f.Name.Substring(2));
+                        }
+
+                        for (int i = 0; i < dirs.Count; i++)
+                        {
+                            var d = dirs[i];
+                            if (d.Name.StartsWith("$R", StringComparison.OrdinalIgnoreCase) && d.Name.Length > 2)
+                            {
+                                var suffix = d.Name.Substring(2);
+                                if (metaBySuffix.TryGetValue(suffix, out var meta))
+                                {
+                                    var friendly = string.IsNullOrWhiteSpace(meta.OriginalDirectory)
+                                        ? meta.OriginalName
+                                        : $"{meta.OriginalName}  [from {meta.OriginalDirectory}]";
+                                    dirs[i] = d with { Name = friendly };
+                                }
+                            }
+                        }
+
+                        var rewrittenFiles = new List<RawFileEntry>(fls.Count);
+                        foreach (var f in fls)
+                        {
+                            if (f.Name.StartsWith("$I", StringComparison.OrdinalIgnoreCase) && f.Name.Length > 2)
+                            {
+                                var suffix = f.Name.Substring(2);
+                                if (rSuffixes.Contains(suffix))
+                                    continue; // Hide paired $I index file just like Windows Explorer.
+
+                                if (metaBySuffix.TryGetValue(suffix, out var meta))
+                                {
+                                    var friendly = string.IsNullOrWhiteSpace(meta.OriginalDirectory)
+                                        ? $"{meta.OriginalName}  (metadata stub)"
+                                        : $"{meta.OriginalName}  (metadata stub — from {meta.OriginalDirectory})";
+                                    rewrittenFiles.Add(f with { Name = friendly });
+                                    continue;
+                                }
+                            }
+                            else if (f.Name.StartsWith("$R", StringComparison.OrdinalIgnoreCase) && f.Name.Length > 2)
+                            {
+                                var suffix = f.Name.Substring(2);
+                                if (metaBySuffix.TryGetValue(suffix, out var meta))
+                                {
+                                    var friendly = string.IsNullOrWhiteSpace(meta.OriginalDirectory)
+                                        ? meta.OriginalName
+                                        : $"{meta.OriginalName}  [from {meta.OriginalDirectory}]";
+                                    rewrittenFiles.Add(f with { Name = friendly });
+                                    continue;
+                                }
+                            }
+
+                            rewrittenFiles.Add(f);
+                        }
+                        fls = rewrittenFiles;
+                    }
+
                     return (dirs, fls, skipped, warning);
                 }, token);
             }
@@ -2235,6 +2314,175 @@ namespace ToolkitGUI.Views
 
             public event PropertyChangedEventHandler? PropertyChanged;
         }
+
+        // ─── Assistant Context ────────────────────────────────────────────────────
+
+        public string ToolId => "FileManager";
+
+        public string ToolDisplayName => "File Manager";
+
+        public IReadOnlyList<string> QuickPrompts => new[]
+        {
+            "Are checked files or folders safe to delete?",
+            "Which Windows folders must never be deleted?",
+            "How do I spot suspicious files in Temp?",
+            "What is Split View used for?"
+        };
+
+        public event EventHandler? ContextChanged;
+
+        private void AskAssistant_Click(object sender, RoutedEventArgs e) => AssistantDrawer.Toggle();
+
+        private void FileItemCheckBox_Click(object sender, RoutedEventArgs e) => ContextChanged?.Invoke(this, EventArgs.Empty);
+
+        public IReadOnlyList<AssistantContextItem> GetCheckedItems()
+        {
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var list = new List<AssistantContextItem>();
+
+            foreach (var item in TopItemsListView.Items.OfType<FileItem>()
+                         .Concat(BottomItemsListView.Items.OfType<FileItem>()))
+            {
+                if (!item.IsChecked || string.IsNullOrWhiteSpace(item.FullPath))
+                    continue;
+                if (!seen.Add(item.FullPath))
+                    continue;
+
+                list.Add(ToAssistantItem(item));
+            }
+
+            return list;
+        }
+
+        public IReadOnlyList<AssistantContextItem> GetAllItems()
+        {
+            var activeListView = _activePane == Pane.Top ? TopItemsListView : BottomItemsListView;
+            return activeListView.Items
+                .OfType<FileItem>()
+                .Take(200)
+                .Select(ToAssistantItem)
+                .ToList();
+        }
+
+        public IReadOnlyList<AssistantContextItem> FindItemsByName(string query)
+        {
+            if (string.IsNullOrWhiteSpace(query))
+                return Array.Empty<AssistantContextItem>();
+
+            var needle = query.Trim();
+            var allListed = TopItemsListView.Items.OfType<FileItem>()
+                .Concat(BottomItemsListView.Items.OfType<FileItem>())
+                .ToList();
+
+            var direct = allListed
+                .Where(f => (!string.IsNullOrWhiteSpace(f.Name) &&
+                             (f.Name.Contains(needle, StringComparison.OrdinalIgnoreCase) ||
+                              needle.Contains(f.Name, StringComparison.OrdinalIgnoreCase)))
+                         || (!string.IsNullOrWhiteSpace(f.FullPath) &&
+                             f.FullPath.Contains(needle, StringComparison.OrdinalIgnoreCase)))
+                .Take(5)
+                .Select(ToAssistantItem)
+                .ToList();
+
+            if (direct.Count > 0)
+                return direct;
+
+            if (needle.Contains("windows folder", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("never be deleted", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("system folder", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("protected", StringComparison.OrdinalIgnoreCase))
+            {
+                return new[]
+                {
+                    new AssistantContextItem
+                    {
+                        ToolId = "FileManager",
+                        ItemType = "FileItem",
+                        Title = "Protected Windows & Boot Folders",
+                        Metadata = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                        {
+                            ["Key"] = "ProtectedPathsGuide"
+                        }
+                    }
+                };
+            }
+
+            if (needle.Contains("suspicious", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("temp", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("malware", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("spot", StringComparison.OrdinalIgnoreCase))
+            {
+                return new[]
+                {
+                    new AssistantContextItem
+                    {
+                        ToolId = "FileManager",
+                        ItemType = "FileItem",
+                        Title = "Spotting Suspicious Files in Temp & AppData",
+                        Metadata = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                        {
+                            ["Key"] = "SuspiciousFileGuide"
+                        }
+                    }
+                };
+            }
+
+            if (needle.Contains("split view", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("dual pane", StringComparison.OrdinalIgnoreCase))
+            {
+                return new[]
+                {
+                    new AssistantContextItem
+                    {
+                        ToolId = "FileManager",
+                        ItemType = "FileItem",
+                        Title = "File Manager Split View",
+                        Metadata = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                        {
+                            ["Key"] = "SplitViewGuide"
+                        }
+                    }
+                };
+            }
+
+            if ((needle.Contains("checked", StringComparison.OrdinalIgnoreCase) ||
+                 needle.Contains("selected", StringComparison.OrdinalIgnoreCase)) &&
+                GetCheckedItems().Count == 0)
+            {
+                return new[]
+                {
+                    new AssistantContextItem
+                    {
+                        ToolId = "FileManager",
+                        ItemType = "FileItem",
+                        Title = "No Files or Folders Checked",
+                        Metadata = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                        {
+                            ["Key"] = "NoSelectionGuide"
+                        }
+                    }
+                };
+            }
+
+            return Array.Empty<AssistantContextItem>();
+        }
+
+        private static AssistantContextItem ToAssistantItem(FileItem f) => new()
+        {
+            ToolId = "FileManager",
+            ItemType = "FileItem",
+            Title = f.Name,
+            Subtitle = $"{(f.IsDirectory ? "Folder" : f.Type)} · {f.Size}",
+            Metadata = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["Path"] = f.FullPath,
+                ["IsDirectory"] = f.IsDirectory ? "Yes" : "No",
+                ["Type"] = f.Type,
+                ["Size"] = f.Size,
+                ["Modified"] = f.Modified,
+                ["Extension"] = f.IsDirectory ? string.Empty : Path.GetExtension(f.FullPath)
+            }
+        };
     }
 
     public sealed class FolderTreeNode
