@@ -2370,22 +2370,6 @@ namespace ToolkitGUI.Views
                 return Array.Empty<AssistantContextItem>();
 
             var needle = query.Trim();
-            var allListed = TopItemsListView.Items.OfType<FileItem>()
-                .Concat(BottomItemsListView.Items.OfType<FileItem>())
-                .ToList();
-
-            var direct = allListed
-                .Where(f => (!string.IsNullOrWhiteSpace(f.Name) &&
-                             (f.Name.Contains(needle, StringComparison.OrdinalIgnoreCase) ||
-                              needle.Contains(f.Name, StringComparison.OrdinalIgnoreCase)))
-                         || (!string.IsNullOrWhiteSpace(f.FullPath) &&
-                             f.FullPath.Contains(needle, StringComparison.OrdinalIgnoreCase)))
-                .Take(5)
-                .Select(ToAssistantItem)
-                .ToList();
-
-            if (direct.Count > 0)
-                return direct;
 
             if (needle.Contains("windows folder", StringComparison.OrdinalIgnoreCase) ||
                 needle.Contains("never be deleted", StringComparison.OrdinalIgnoreCase) ||
@@ -2408,9 +2392,8 @@ namespace ToolkitGUI.Views
             }
 
             if (needle.Contains("suspicious", StringComparison.OrdinalIgnoreCase) ||
-                needle.Contains("temp", StringComparison.OrdinalIgnoreCase) ||
-                needle.Contains("malware", StringComparison.OrdinalIgnoreCase) ||
-                needle.Contains("spot", StringComparison.OrdinalIgnoreCase))
+                needle.Contains("spot", StringComparison.OrdinalIgnoreCase) ||
+                needle.Contains("malware", StringComparison.OrdinalIgnoreCase))
             {
                 return new[]
                 {
@@ -2444,6 +2427,23 @@ namespace ToolkitGUI.Views
                     }
                 };
             }
+
+            var allListed = TopItemsListView.Items.OfType<FileItem>()
+                .Concat(BottomItemsListView.Items.OfType<FileItem>())
+                .ToList();
+
+            var direct = allListed
+                .Where(f => (!string.IsNullOrWhiteSpace(f.Name) &&
+                             (f.Name.Contains(needle, StringComparison.OrdinalIgnoreCase) ||
+                              needle.Contains(f.Name, StringComparison.OrdinalIgnoreCase)))
+                         || (!string.IsNullOrWhiteSpace(f.FullPath) &&
+                             f.FullPath.Contains(needle, StringComparison.OrdinalIgnoreCase)))
+                .Take(5)
+                .Select(ToAssistantItem)
+                .ToList();
+
+            if (direct.Count > 0)
+                return direct;
 
             if ((needle.Contains("checked", StringComparison.OrdinalIgnoreCase) ||
                  needle.Contains("selected", StringComparison.OrdinalIgnoreCase)) &&

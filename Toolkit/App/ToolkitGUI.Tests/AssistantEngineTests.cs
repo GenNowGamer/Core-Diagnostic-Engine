@@ -1306,4 +1306,328 @@ public class AssistantEngineTests
         Assert.Contains("• Cause: AHCI/RAID mismatch", text);
         Assert.Contains("Recommendation: Check BIOS storage mode.", text);
     }
+
+    [Fact]
+    public void KnowledgeBaseService_FieldFeedbackVsGenerateWorkOrder_RanksWorkOrdersFaqFirst()
+    {
+        var kb = new KnowledgeBaseService();
+
+        var results = kb.Search("what is the difference between Export Field Feedback Zip and Generate Work Order?");
+
+        Assert.NotEmpty(results);
+        Assert.Contains("Export Field Feedback Zip", results[0].Title, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Temp File Cleaner", results[0].Title, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("WinPE", results[0].Title, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void KnowledgeBaseService_ExportFieldFeedbackZip_RanksFieldFeedbackFirst()
+    {
+        var kb = new KnowledgeBaseService();
+
+        var results = kb.Search("what does Export Field Feedback Zip do?");
+
+        Assert.NotEmpty(results);
+        Assert.Contains("Export Field Feedback Zip", results[0].Title, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
+    [InlineData("what is the difference between Temp File Cleaner and Post-Op Cleanup?", "Temp File Cleaner vs. Post-Op Cleanup")]
+    [InlineData("Fast Fixes vs OS Repair", "Fast Fixes vs. OS Repair")]
+    [InlineData("Robocopy Copy vs Mirror", "Robocopy Copy vs. Mirror")]
+    public void KnowledgeBaseService_ComparisonQueries_StillRankExpectedFaqFirst(string query, string expectedTitleFragment)
+    {
+        var kb = new KnowledgeBaseService();
+
+        var results = kb.Search(query);
+
+        Assert.NotEmpty(results);
+        Assert.Contains(expectedTitleFragment, results[0].Title, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void WordPieceTokenizer_WrapsClsAndSepTokens()
+    {
+        var vocabPath = Path.Combine(AppContext.BaseDirectory, "Data", "Assistant", "Embeddings", "vocab.txt");
+        if (!File.Exists(vocabPath))
+            return;
+
+        var tokenizer = new WordPieceTokenizer(vocabPath);
+        var (inputIds, attentionMask, tokenTypeIds) = tokenizer.Encode("Export Field Feedback Zip");
+
+        Assert.True(inputIds.Length >= 6);
+        Assert.Equal(101L, inputIds[0]); // [CLS]
+        Assert.Equal(102L, inputIds[^1]); // [SEP]
+        Assert.All(attentionMask, m => Assert.Equal(1L, m));
+        Assert.All(tokenTypeIds, t => Assert.Equal(0L, t));
+    }
+
+    [Fact]
+    public void LocalEmbeddingService_MissingModel_DegradesGracefully()
+    {
+        using var embedder = new LocalEmbeddingService("nonexistent_model.onnx", "nonexistent_vocab.txt");
+
+        Assert.False(embedder.IsAvailable);
+        Assert.Null(embedder.Embed("test query", isQuery: true));
+    }
+
+    [Fact]
+    public void LocalEmbeddingService_SemanticSimilarity_PrefersFieldFeedbackOverNvme()
+    {
+        using var embedder = new LocalEmbeddingService();
+        if (!embedder.IsAvailable)
+            return;
+
+        var qVec = embedder.Embed("what is Export Field Feedback Zip used for?", isQuery: true);
+        var feedbackVec = embedder.Embed(
+            "Technician FAQ — Work Orders: Generate Work Order vs. Export Field Feedback Zip: what is the difference? Export Field Feedback Zip bundles an existing case's diagnostic artifacts, timeline, scrubbed work order JSON, and logs into a local .zip for field support.",
+            isQuery: false);
+        var nvmeVec = embedder.Embed(
+            "Technician FAQ — S.M.A.R.T.: NVMe Percentage Used, Available Spare, and Media Errors explained. NVMe Percentage Used estimates flash endurance consumed vs. the manufacturer's rated lifespan.",
+            isQuery: false);
+
+        Assert.NotNull(qVec);
+        Assert.NotNull(feedbackVec);
+        Assert.NotNull(nvmeVec);
+
+        double simFeedback = LocalEmbeddingService.CosineSimilarity(qVec!, feedbackVec!);
+        double simNvme = LocalEmbeddingService.CosineSimilarity(qVec!, nvmeVec!);
+
+        Assert.True(simFeedback > simNvme + 0.10, $"Expected Field Feedback similarity ({simFeedback:F3}) >> NVMe ({simNvme:F3})");
+    }
+
+    [Fact]
+    public void KnowledgeBaseService_FieldFeedbackUsedFor_RanksFieldFeedbackFirstAndFiltersNvmeNoise()
+    {
+        var kb = new KnowledgeBaseService();
+
+        var results = kb.Search("what is Export Field Feedback Zip used for?");
+
+        Assert.NotEmpty(results);
+        Assert.Contains("Export Field Feedback Zip", results[0].Title, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(results, r => r.Title.Contains("NVMe Percentage Used", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Theory]
+    [InlineData("msedgewebview2", @"C:\Program Files (x86)\Microsoft\EdgeWebView\Application\158.0.4370.45\msedgewebview2.exe", "uninstall or block")]
+    [InlineData("OfficeClickToRun", @"C:\Program Files\Common Files\Microsoft Shared\ClickToRun\OfficeClickToRun.exe", "Office")]
+    [InlineData("TiWorker", @"C:\Windows\WinSxS\amd64_microsoft-windows-servicingstack\TiWorker.exe", "Windows Update")]
+    [InlineData("dotnet", @"C:\Program Files\dotnet\dotnet.exe", "Command line")]
+    public void ToolItemAdvisor_SystemAdjacentProcessesWithoutDeepScan_ReturnCautionWithGuidance(
+        string processName,
+        string path,
+        string expectedRecommendationFragment)
+    {
+        var advisor = new ToolItemAdvisor();
+        var item = new AssistantContextItem
+        {
+            ToolId = "ProcessAnalyzer",
+            ItemType = "Process",
+            Title = $"{processName} (PID 1234)",
+            Metadata = new Dictionary<string, string>
+            {
+                ["Name"] = processName,
+                ["Path"] = path,
+                ["Publisher"] = "Microsoft Corporation",
+                ["Signed"] = "—"
+            }
+        };
+
+        var card = advisor.EvaluateProcess(item, "Are checked processes safe to terminate?");
+
+        Assert.Equal(AssistantVerdict.Caution, card.Verdict);
+        Assert.Equal("CAUTION", card.VerdictLabel);
+        Assert.Contains(expectedRecommendationFragment, card.Recommendation, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void AssistantEngine_GeneralHowToQuestion_DoesNotGetHijackedByLiveItemSubstring()
+    {
+        var engine = new AssistantEngine();
+        var fileManagerProvider = new FakeContextProvider();
+        // Use a FileManager-scoped provider for the Temp folder test
+        var fmMock = new FileManagerFakeProvider();
+        fmMock.LiveItems.Add(new AssistantContextItem
+        {
+            ToolId = "FileManager",
+            ItemType = "Folder",
+            Title = "Temp",
+            Subtitle = @"D:\Temp"
+        });
+
+        var howTo = engine.Ask("How do I spot suspicious files in Temp?", fmMock);
+        Assert.DoesNotContain("Found 1 matching entry", howTo.Text, StringComparison.OrdinalIgnoreCase);
+
+        var deleteTemp = engine.Ask("Is Temp safe to delete?", fmMock);
+        Assert.Contains("Found 1 matching entry", deleteTemp.Text, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("Temp", deleteTemp.Cards[0].Title);
+
+        fileManagerProvider.LiveItems.Add(new AssistantContextItem
+        {
+            ToolId = "StartupManager",
+            ItemType = nameof(StartupEntry),
+            Title = "OneDrive",
+            SourceObject = new StartupEntry
+            {
+                Name = "OneDrive",
+                Publisher = "Microsoft Corporation",
+                IsSigned = true,
+                SignedDisplay = "Microsoft Corporation",
+                FilePath = @"C:\Users\Tech\AppData\Local\Microsoft\OneDrive\OneDrive.exe"
+            }
+        });
+
+        var disableOneDrive = engine.Ask("How do I disable OneDrive?", fileManagerProvider);
+        Assert.Contains("Found 1 matching entry", disableOneDrive.Text, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("OneDrive", disableOneDrive.Cards[0].Title, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private sealed class FileManagerFakeProvider : IAssistantContextProvider
+    {
+        public string ToolId => "FileManager";
+        public string ToolDisplayName => "File Manager";
+        public IReadOnlyList<string> QuickPrompts => Array.Empty<string>();
+        public List<AssistantContextItem> LiveItems { get; } = new();
+        public event EventHandler? ContextChanged { add { } remove { } }
+        public IReadOnlyList<AssistantContextItem> GetCheckedItems() => Array.Empty<AssistantContextItem>();
+        public IReadOnlyList<AssistantContextItem> GetAllItems() => LiveItems;
+        public IReadOnlyList<AssistantContextItem> FindItemsByName(string query)
+        {
+            var matches = new List<AssistantContextItem>();
+            foreach (var item in LiveItems)
+            {
+                if (!string.IsNullOrWhiteSpace(item.Title) && query.Contains(item.Title, StringComparison.OrdinalIgnoreCase))
+                    matches.Add(item);
+            }
+            return matches;
+        }
+    }
+
+    [Fact]
+    public void ToolItemAdvisor_UnknownProcess_ReturnsCaution_WhileKnownOptionalAppReturnsSafeToEnd()
+    {
+        var advisor = new ToolItemAdvisor();
+
+        var unknown = new AssistantContextItem
+        {
+            ToolId = "ProcessAnalyzer",
+            ItemType = "Process",
+            Title = "CustomVendorAgent (PID 4200)",
+            Metadata = new Dictionary<string, string>
+            {
+                ["Name"] = "CustomVendorAgent",
+                ["Path"] = @"C:\Program Files\Vendor\CustomVendorAgent.exe",
+                ["Publisher"] = "Vendor Corp",
+                ["Signed"] = "—"
+            }
+        };
+        var unknownCard = advisor.EvaluateProcess(unknown, "Is this safe to terminate?");
+        Assert.Equal(AssistantVerdict.Caution, unknownCard.Verdict);
+        Assert.Equal("CAUTION", unknownCard.VerdictLabel);
+
+        var knownOptional = new AssistantContextItem
+        {
+            ToolId = "ProcessAnalyzer",
+            ItemType = "Process",
+            Title = "OneDrive (PID 5100)",
+            Metadata = new Dictionary<string, string>
+            {
+                ["Name"] = "OneDrive",
+                ["Path"] = @"C:\Users\Tech\AppData\Local\Microsoft\OneDrive\OneDrive.exe",
+                ["Publisher"] = "Microsoft Corporation",
+                ["Signed"] = "Yes"
+            }
+        };
+        var knownCard = advisor.EvaluateProcess(knownOptional, "Is this safe to terminate?");
+        Assert.Equal(AssistantVerdict.SafeToDisable, knownCard.Verdict);
+        Assert.Equal("SAFE TO END", knownCard.VerdictLabel);
+    }
+
+    [Fact]
+    public void ToolItemAdvisor_UnknownProcessInAppDataWithoutDeepScan_ReturnsCautionWithDeepScanTip()
+    {
+        var advisor = new ToolItemAdvisor();
+        var item = new AssistantContextItem
+        {
+            ToolId = "ProcessAnalyzer",
+            ItemType = "Process",
+            Title = "MysteryHelper (PID 7777)",
+            Metadata = new Dictionary<string, string>
+            {
+                ["Name"] = "MysteryHelper",
+                ["Path"] = @"C:\Users\Tech\AppData\Local\Mystery\MysteryHelper.exe",
+                ["Signed"] = "—"
+            }
+        };
+
+        var card = advisor.EvaluateProcess(item);
+        Assert.Equal(AssistantVerdict.Caution, card.Verdict);
+        Assert.Contains("Deep scan", card.Recommendation, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("CST", card.Recommendation, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void AssistantEngine_LargeCheckedSelection_CapsAndPrioritizesCards()
+    {
+        var engine = new AssistantEngine();
+        var provider = new FakeContextProvider();
+        for (int i = 0; i < 15; i++)
+        {
+            var entry = new StartupEntry
+            {
+                Name = $"App{i}",
+                IsSigned = true,
+                SignedDisplay = "Vendor",
+                FilePath = $@"C:\Program Files\App{i}\app{i}.exe"
+            };
+            provider.CheckedItems.Add(new AssistantContextItem
+            {
+                ToolId = "StartupManager",
+                ItemType = nameof(StartupEntry),
+                Title = entry.Name,
+                SourceObject = entry
+            });
+        }
+
+        var response = engine.Ask("Are checked items safe to disable?", provider);
+
+        Assert.Equal(8, response.Cards.Count);
+        Assert.Contains("Analyzed 15 checked items", response.Text);
+        Assert.Contains("showing top 8", response.Text);
+    }
+
+    [Fact]
+    public void AssistantEngine_CheckedItems_DoNotInterceptGeneralFeatureQuestions()
+    {
+        var engine = new AssistantEngine();
+        var provider = new FakeContextProvider();
+        provider.CheckedItems.Add(new AssistantContextItem
+        {
+            ToolId = "StartupManager",
+            ItemType = nameof(StartupEntry),
+            Title = "OneDrive",
+            SourceObject = new StartupEntry { Name = "OneDrive", FilePath = @"C:\OneDrive\OneDrive.exe" }
+        });
+
+        var response = engine.Ask("What is Export Field Feedback Zip used for?", provider);
+
+        Assert.DoesNotContain("Analyzed 1 checked item", response.Text, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Export Field Feedback Zip", response.Cards[0].Title, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void AssistantEngine_FollowUpMemory_DoesNotHijackStandaloneWhyQuestion()
+    {
+        var engine = new AssistantEngine();
+        var provider = new FakeContextProvider();
+
+        engine.Ask("Is OneDrive safe to disable?", provider);
+
+        var newQuestion = engine.Ask("Why does Restart Explorer close open File Explorer windows?", provider);
+        Assert.DoesNotContain("Following up on", newQuestion.Text, StringComparison.OrdinalIgnoreCase);
+
+        engine.Ask("Is OneDrive safe to disable?", provider);
+        var actualFollowUp = engine.Ask("Will it break anything?", provider);
+        Assert.StartsWith("Following up on", actualFollowUp.Text, StringComparison.OrdinalIgnoreCase);
+    }
 }

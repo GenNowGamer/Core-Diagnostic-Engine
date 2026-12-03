@@ -159,6 +159,12 @@ namespace ToolkitGUI.Services.Assistant
                 "Where are CDE PDF/JSON reports and Work Orders saved?",
                 "CDE saves structured JSON, HTML, and PDF workflow reports and Work Order timelines under the toolkit's Reports/Data directory (and lets you open the latest PDF directly via Open PDF Report in supported views or the Dashboard).",
                 "reports", "pdf", "json", "work", "order", "saved", "where", "location");
+
+            yield return Faq(
+                "Technician FAQ — Work Orders",
+                "Generate Work Order vs. Export Field Feedback Zip: what is the difference?",
+                "Generate Work Order starts a tracked client repair case (storing client info, notes, symptom guidance, and timeline, and generating a printable PDF report on close). Export Field Feedback Zip bundles an existing case's diagnostic artifacts, timeline, scrubbed work order JSON (no phone number), and logs into a local .zip under CDE\\Runtime\\Data\\exports\\ for field support/troubleshooting (no cloud upload).",
+                "work", "order", "generate", "export", "field", "feedback", "zip", "bundle", "case", "report", "support", "dashboard");
         }
 
         private static KnowledgeArticle Faq(string chapter, string heading, string body, params string[] keywords)

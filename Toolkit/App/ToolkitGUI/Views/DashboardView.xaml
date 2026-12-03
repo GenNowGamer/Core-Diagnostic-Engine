@@ -108,6 +108,7 @@
                                         Height="34"
                                         Margin="0,0,12,0"
                                         Style="{StaticResource ActionButtonStyle}"
+                                        ToolTip="Start a new tracked client repair case and attach subsequent workflow runs and notes."
                                         Click="GenerateWorkOrder_Click"/>
                                 <Button x:Name="SaveWorkOrderButton"
                                         Content="Save"
@@ -115,12 +116,14 @@
                                         Height="34"
                                         Margin="0,0,12,0"
                                         Style="{StaticResource ActionButtonStyle}"
+                                        ToolTip="Save changes to the active work order's client details and notes."
                                         Click="SaveWorkOrder_Click"
                                         IsEnabled="False"/>
                                 <Button x:Name="CloseWorkOrderButton"
                                         Content="Close Work Order"
                                         Height="34"
                                         Style="{StaticResource ActionButtonStyle}"
+                                        ToolTip="Close the active work order and generate the final printable PDF report in WorkOrders\."
                                         Click="CloseWorkOrder_Click"
                                         IsEnabled="False"/>
                             </StackPanel>
@@ -139,6 +142,7 @@
                                     Margin="0,0,0,12"
                                     HorizontalAlignment="Left"
                                     Style="{StaticResource ActionButtonStyle}"
+                                    ToolTip="Package case-scoped workflow/CST artifacts, timeline, scrubbed work order JSON (no phone number), and logs into a local .zip under CDE\Runtime\Data\exports\ for field support (no cloud upload)."
                                     Click="ExportFeedbackBundle_Click"/>
                             <ItemsControl x:Name="RecentWorkOrdersList">
                                 <ItemsControl.ItemTemplate>
@@ -168,6 +172,7 @@
                                     Margin="0,12,0,0"
                                     HorizontalAlignment="Left"
                                     Style="{StaticResource ActionButtonStyle}"
+                                    ToolTip="Remove saved case JSON files from Recent work orders (closed-case PDF reports in WorkOrders\ are kept)."
                                     Click="ClearRecentWorkOrders_Click"/>
                         </StackPanel>
                     </Border>

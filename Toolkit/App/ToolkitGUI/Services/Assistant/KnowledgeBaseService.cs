@@ -81,7 +81,7 @@ namespace ToolkitGUI.Services.Assistant
             "where", "why", "how", "which", "who", "if", "or", "and", "but", "not", "no",
             "so", "than", "then", "into", "about", "up", "out", "just", "also", "very",
             "too", "there", "here", "all", "any", "some", "i", "you", "we", "they", "me",
-            "us", "them"
+            "us", "them", "difference", "between", "compare", "versus", "vs"
         };
 
         private static readonly Regex TokenSplitRegex = new(@"[^a-zA-Z0-9]+", RegexOptions.Compiled);
@@ -91,15 +91,21 @@ namespace ToolkitGUI.Services.Assistant
         private static readonly Regex MultiSpaceRegex = new(@"\s{2,}", RegexOptions.Compiled);
 
         private readonly string? _customDocsDir;
+        private readonly LocalEmbeddingService _embedder;
         private List<KnowledgeArticle>? _articles;
+        private Dictionary<string, float[]> _vectors = new(StringComparer.OrdinalIgnoreCase);
         private Dictionary<string, double> _idf = new(StringComparer.OrdinalIgnoreCase);
         private double _avgDocLength = 1.0;
         private readonly object _lock = new();
 
-        public KnowledgeBaseService(string? customDocsDirectory = null)
+        public KnowledgeBaseService(string? customDocsDirectory = null, LocalEmbeddingService? embedder = null)
         {
             _customDocsDir = customDocsDirectory;
+            _embedder = embedder ?? new LocalEmbeddingService();
         }
+
+        public static string GetArticleKey(KnowledgeArticle article)
+            => $"{article.Chapter}|{article.Heading}";
 
         public IReadOnlyList<AssistantResponseCard> Search(string query, string? activeToolId = null, int maxResults = 3)
         {
@@ -111,27 +117,122 @@ namespace ToolkitGUI.Services.Assistant
                 return Array.Empty<AssistantResponseCard>();
 
             var weightedTerms = BuildWeightedQueryTerms(query);
-            if (weightedTerms.Count == 0)
-                return Array.Empty<AssistantResponseCard>();
-
             var highlightTerms = new HashSet<string>(
                 weightedTerms.Select(t => t.Term),
                 StringComparer.OrdinalIgnoreCase);
 
             ToolBoostTerms.TryGetValue(activeToolId ?? string.Empty, out var boostTerms);
+            var trimmedQuery = query.Trim();
 
-            var scored = new List<(KnowledgeArticle Article, double Score)>();
-            foreach (var article in _articles)
+            var bm25ByArticle = new Dictionary<KnowledgeArticle, double>();
+            if (weightedTerms.Count > 0)
             {
-                double score = ScoreArticle(article, query, weightedTerms, boostTerms);
-                if (score > 0.0)
-                    scored.Add((article, score));
+                foreach (var article in _articles)
+                {
+                    double score = ScoreArticle(article, query, weightedTerms, boostTerms);
+                    if (score > 0.0)
+                        bm25ByArticle[article] = score;
+                }
             }
 
-            return scored
-                .OrderByDescending(s => s.Score)
+            float[]? queryVec = _vectors.Count > 0 && _embedder.IsAvailable
+                ? _embedder.Embed(query, isQuery: true)
+                : null;
+
+            if (queryVec != null)
+            {
+                var semByArticle = new Dictionary<KnowledgeArticle, double>();
+                foreach (var article in _articles)
+                {
+                    if (_vectors.TryGetValue(GetArticleKey(article), out var docVec))
+                        semByArticle[article] = LocalEmbeddingService.CosineSimilarity(queryVec, docVec);
+                }
+
+                var bm25Ranks = bm25ByArticle
+                    .OrderByDescending(kv => kv.Value)
+                    .Select((kv, idx) => (kv.Key, Rank: idx + 1))
+                    .ToDictionary(x => x.Key, x => x.Rank);
+
+                var semRanks = semByArticle
+                    .Where(kv => kv.Value > 0.0)
+                    .OrderByDescending(kv => kv.Value)
+                    .Select((kv, idx) => (kv.Key, Rank: idx + 1))
+                    .ToDictionary(x => x.Key, x => x.Rank);
+
+                var candidates = new List<(KnowledgeArticle Article, double FusedScore, double SemScore)>();
+                foreach (var article in _articles)
+                {
+                    bm25ByArticle.TryGetValue(article, out double bm25Score);
+                    semByArticle.TryGetValue(article, out double semScore);
+
+                    if (bm25Score <= 0.0 && semScore < 0.45)
+                        continue;
+
+                    bool strongExactOrBm25 = bm25Score >= 12.0
+                        || article.Heading.Contains(trimmedQuery, StringComparison.OrdinalIgnoreCase);
+                    if (semScore < 0.45 && !strongExactOrBm25)
+                        continue;
+
+                    bm25Ranks.TryGetValue(article, out int bRank);
+                    semRanks.TryGetValue(article, out int sRank);
+
+                    double rrf = (bRank > 0 ? 1.0 / (60.0 + bRank) : 0.0)
+                               + (sRank > 0 ? 1.5 / (60.0 + sRank) : 0.0);
+
+                    if (article.Heading.Contains(trimmedQuery, StringComparison.OrdinalIgnoreCase))
+                        rrf += 0.008;
+                    else if (article.Body.Contains(trimmedQuery, StringComparison.OrdinalIgnoreCase))
+                        rrf += 0.003;
+
+                    if (boostTerms != null)
+                    {
+                        foreach (var boost in boostTerms)
+                        {
+                            if (article.Heading.Contains(boost, StringComparison.OrdinalIgnoreCase)
+                                || article.Keywords.Contains(boost))
+                            {
+                                rrf += 0.002;
+                                break;
+                            }
+                        }
+                    }
+
+                    candidates.Add((article, rrf, semScore));
+                }
+
+                if (candidates.Count == 0)
+                    return Array.Empty<AssistantResponseCard>();
+
+                var ordered = candidates.OrderByDescending(c => c.FusedScore).ToList();
+                double topScore = ordered[0].FusedScore;
+                double topSemScore = ordered[0].SemScore;
+
+                var filtered = new List<KnowledgeArticle> { ordered[0].Article };
+                for (int i = 1; i < ordered.Count && filtered.Count < maxResults; i++)
+                {
+                    var cand = ordered[i];
+                    if (cand.FusedScore < 0.65 * topScore)
+                        continue;
+                    if (topSemScore >= 0.68 && cand.SemScore < 0.52)
+                        continue;
+                    filtered.Add(cand.Article);
+                }
+
+                return filtered.Select(a => ToCard(a, highlightTerms)).ToList();
+            }
+
+            if (bm25ByArticle.Count == 0)
+                return Array.Empty<AssistantResponseCard>();
+
+            var bm25Ordered = bm25ByArticle
+                .OrderByDescending(kv => kv.Value)
+                .ToList();
+            double topBm25 = bm25Ordered[0].Value;
+
+            return bm25Ordered
+                .Where((kv, idx) => idx == 0 || kv.Value >= 0.50 * topBm25)
                 .Take(maxResults)
-                .Select(s => ToCard(s.Article, highlightTerms))
+                .Select(kv => ToCard(kv.Key, highlightTerms))
                 .ToList();
         }
 
@@ -224,6 +325,11 @@ namespace ToolkitGUI.Services.Assistant
                 }
 
                 BuildIndex(loaded);
+                if (string.IsNullOrWhiteSpace(_customDocsDir))
+                {
+                    var vecPath = Path.Combine(AppContext.BaseDirectory, "Data", "Assistant", "cde_kb_vectors.bin");
+                    _vectors = LocalEmbeddingService.LoadVectorIndex(vecPath);
+                }
                 _articles = loaded;
             }
         }

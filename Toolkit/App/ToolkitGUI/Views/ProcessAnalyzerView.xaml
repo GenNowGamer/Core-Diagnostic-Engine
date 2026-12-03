@@ -48,6 +48,7 @@
                             Style="{StaticResource ActionButtonStyle}"
                             Click="AskAssistant_Click" Padding="14,8" Margin="0,0,6,6"/>
                     <Button Content="Refresh" Style="{StaticResource ActionButtonStyle}"
+                            ToolTip="Refresh the live list of running processes."
                             Command="{Binding RefreshCommand}" Padding="14,8" Margin="0,0,6,6"/>
                     <Button Content="{Binding AutoRefreshLabel}" Padding="14,8" Margin="0,0,6,6"
                             Command="{Binding ToggleAutoRefreshCommand}" Cursor="Hand"
@@ -71,11 +72,13 @@
                         <TextBlock Text="{Binding InvestigationLabel}"/>
                     </Button>
                     <Button Content="Open Report" Padding="14,8" Margin="0,0,6,6"
+                            ToolTip="Open the generated Process Analyzer PDF/HTML snapshot report."
                             Command="{Binding OpenReportCommand}" Style="{StaticResource ActionButtonStyle}"
                             IsEnabled="{Binding CanViewSnapshotReport}"/>
                     <Button x:Name="KillBtn" Content="Terminate"
                             Style="{StaticResource ActionButtonStyle}"
                             Background="{DynamicResource AccentRedBrush}"
+                            ToolTip="Terminate the selected running process (save open work first; avoid ending essential Windows processes)."
                             Click="KillSelected_Click" Padding="14,8" Margin="0,0,6,6"/>
                 </WrapPanel>
             </Grid>
@@ -232,14 +235,19 @@
                     <TextBlock Text="{Binding DetailStatusText}" FontWeight="SemiBold" DockPanel.Dock="Left"/>
                     <WrapPanel HorizontalAlignment="Right">
                         <Button Content="Open location" Command="{Binding OpenFileLocationCommand}"
+                                ToolTip="Open the selected process executable folder in Explorer."
                                 Style="{StaticResource ActionButtonStyle}" Padding="10,6" Margin="4,0,0,0"/>
                         <Button Content="Copy path" Command="{Binding CopyPathCommand}"
+                                ToolTip="Copy the selected process executable path to the clipboard."
                                 Style="{StaticResource ActionButtonStyle}" Padding="10,6" Margin="4,0,0,0"/>
                         <Button Content="CST scan file" Command="{Binding CstScanSelectedCommand}"
+                                ToolTip="Run a targeted Core Security Tool (CST) malware scan on the selected process binary."
                                 Style="{StaticResource ActionButtonStyle}" Padding="10,6" Margin="4,0,0,0"/>
                         <Button Content="Startup Manager" Command="{Binding OpenStartupManagerCommand}"
+                                ToolTip="Jump to Startup Manager to inspect or disable persistent startup entries."
                                 Style="{StaticResource ActionButtonStyle}" Padding="10,6" Margin="4,0,0,0"/>
                         <Button Content="Malware Cleanup" Command="{Binding OpenMalwareCleanupCommand}"
+                                ToolTip="Open Malware Cleanup to run a full system remediation workflow."
                                 Style="{StaticResource ActionButtonStyle}" Padding="10,6" Margin="4,0,0,0"/>
                     </WrapPanel>
                 </DockPanel>

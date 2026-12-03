@@ -329,9 +329,17 @@
                             </Style>
                         </DataGrid.Resources>
                         <DataGrid.Columns>
-                            <DataGridCheckBoxColumn Header="Pick"
-                                                    Binding="{Binding IsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                    Width="55" MinWidth="55"/>
+                            <DataGridTemplateColumn Header="Pick" Width="55" MinWidth="55">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                  Click="FindingPickCheckBox_Click"
+                                                  HorizontalAlignment="Center"
+                                                  VerticalAlignment="Center"
+                                                  ToolTip="Select row for remediation (if actionable) or Ask Assistant analysis"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
                             <DataGridTextColumn Header="Severity" Binding="{Binding Severity}" Width="90" MinWidth="90" IsReadOnly="True"/>
                             <DataGridTextColumn Header="Type" Binding="{Binding Type}" Width="100" MinWidth="100" IsReadOnly="True"/>
                             <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="160" MinWidth="160" IsReadOnly="True"/>

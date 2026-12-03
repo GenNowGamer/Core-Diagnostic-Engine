@@ -1677,8 +1677,6 @@ namespace ToolkitGUI.Services
             get => _isSelected;
             set
             {
-                if (value && !CanRemediate)
-                    return;
                 if (_isSelected == value)
                     return;
                 _isSelected = value;

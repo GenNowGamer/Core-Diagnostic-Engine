@@ -78,21 +78,60 @@ namespace ToolkitGUI.Services.Assistant
             var checkedItems = provider?.GetCheckedItems() ?? Array.Empty<AssistantContextItem>();
 
             // 1. If items are checked and the user is asking about them (or asking for safety/explanation),
-            //    evaluate every checked item directly.
-            if (checkedItems.Count > 0 && IsItemAnalysisIntent(query))
+            //    evaluate every checked item directly (capped and prioritized for large selections).
+            if (checkedItems.Count > 0
+                && IsItemAnalysisIntent(query)
+                && !IsGeneralFeatureQuestionWithCheckedItems(query))
             {
-                var cards = checkedItems
-                    .Select(item => EvaluateContextItem(item, query))
-                    .Where(c => c != null)
-                    .Cast<AssistantResponseCard>()
+                var evaluated = checkedItems
+                    .Select(item => (Item: item, Card: EvaluateContextItem(item, query)))
+                    .Where(x => x.Card != null)
+                    .Select(x => (x.Item, Card: x.Card!))
                     .ToList();
 
-                if (cards.Count > 0)
+                if (evaluated.Count > 0)
                 {
                     _lastEvaluatedItems = checkedItems.ToList();
                     _lastNamedSubject = null;
                     _lastToolId = provider?.ToolId;
 
+                    if (evaluated.Count > 10)
+                    {
+                        int suspiciousCount = 0;
+                        int cautionCount = 0;
+                        int bloatCount = 0;
+                        int safeCount = 0;
+                        var ranked = new List<(AssistantResponseCard Card, int Priority)>(evaluated.Count);
+
+                        foreach (var (item, card) in evaluated)
+                        {
+                            bool isBloat = _toolAdvisor.IsBloatwareProgram(item);
+                            if (card.Verdict == AssistantVerdict.Suspicious) suspiciousCount++;
+                            else if (card.Verdict == AssistantVerdict.Caution) cautionCount++;
+                            else if (card.Verdict == AssistantVerdict.SafeToDisable) safeCount++;
+                            if (isBloat) bloatCount++;
+
+                            ranked.Add((card, ComputeTriagePriority(item, card, isBloat)));
+                        }
+
+                        var topCards = ranked
+                            .OrderByDescending(r => r.Priority)
+                            .Take(8)
+                            .Select(r => r.Card)
+                            .ToList();
+
+                        var breakdown = BuildTriageBreakdown(suspiciousCount, cautionCount, bloatCount, safeCount);
+                        var suffix = string.IsNullOrEmpty(breakdown) ? string.Empty : $" ({breakdown})";
+
+                        return new AssistantMessage
+                        {
+                            IsUser = false,
+                            Text = $"Analyzed {evaluated.Count} checked items from {provider?.ToolDisplayName ?? "this tool"}{suffix} — showing top {topCards.Count} highest-priority items:",
+                            Cards = topCards
+                        };
+                    }
+
+                    var cards = evaluated.Select(x => x.Card).ToList();
                     return new AssistantMessage
                     {
                         IsUser = false,
@@ -118,7 +157,14 @@ namespace ToolkitGUI.Services.Assistant
 
             // 2. If user typed or pasted a specific entry name (e.g. "Is OneDrive safe to disable?"),
             //    check live items in the current tool first, then the curated startup/service rules.
-            if (provider != null)
+            //    In live client-data views (FileManager, ProcessAnalyzer, StartupManager, UninstallManager),
+            //    skip live substring matching for general how-to/conceptual questions (unless it's a
+            //    curated QuickPrompt) so short item names don't hijack Knowledge Base questions.
+            bool isQuickPrompt = provider != null
+                && provider.QuickPrompts.Any(p => string.Equals(p, query, StringComparison.OrdinalIgnoreCase));
+            if (provider != null
+                && (isQuickPrompt
+                    || !(LiveDataToolIds.Contains(provider.ToolId) && IsGeneralKnowledgeQuestion(query))))
             {
                 var matchedLive = provider.FindItemsByName(query);
                 if (matchedLive.Count > 0)
@@ -411,6 +457,47 @@ namespace ToolkitGUI.Services.Assistant
             };
         }
 
+        private static readonly HashSet<string> LiveDataToolIds = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "FileManager",
+            "ProcessAnalyzer",
+            "StartupManager",
+            "UninstallManager"
+        };
+
+        private static readonly Regex ItemActionVerbRegex = new(
+            @"\b(disable|delete|remove|terminate|kill|end|stop|uninstall)\b",
+            RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+        private static readonly Regex CheckedItemRefRegex = new(
+            @"\b(checked|selected|this|these|them|it|safe|delete|disable|terminate|remove)\b",
+            RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+        private static bool IsGeneralFeatureQuestionWithCheckedItems(string query)
+        {
+            if (string.IsNullOrWhiteSpace(query))
+                return false;
+
+            bool startsAsWhatIs = query.StartsWith("what is ", StringComparison.OrdinalIgnoreCase)
+                || query.StartsWith("what does ", StringComparison.OrdinalIgnoreCase)
+                || query.StartsWith("explain ", StringComparison.OrdinalIgnoreCase);
+
+            return startsAsWhatIs && !CheckedItemRefRegex.IsMatch(query);
+        }
+
+        private static bool IsGeneralKnowledgeQuestion(string query)
+        {
+            if (string.IsNullOrWhiteSpace(query))
+                return false;
+
+            bool startsAsGeneral = query.StartsWith("how do i ", StringComparison.OrdinalIgnoreCase)
+                || query.StartsWith("how to ", StringComparison.OrdinalIgnoreCase)
+                || query.StartsWith("how does ", StringComparison.OrdinalIgnoreCase)
+                || query.StartsWith("which ", StringComparison.OrdinalIgnoreCase);
+
+            return startsAsGeneral && !ItemActionVerbRegex.IsMatch(query);
+        }
+
         private static bool IsItemAnalysisIntent(string query)
         {
             return ItemAnalysisKeywords.Any(k => query.Contains(k, StringComparison.OrdinalIgnoreCase));
@@ -551,10 +638,26 @@ namespace ToolkitGUI.Services.Assistant
             return true;
         }
 
+        private static readonly Regex CoreFollowUpPronounRegex = new(
+            @"\b(it|this|that|them|these|those)\b",
+            RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
         private static bool IsFollowUpQuery(string query)
         {
-            return FollowUpPronounRegex.IsMatch(query)
-                || query.Contains("what happens", StringComparison.OrdinalIgnoreCase)
+            if (string.IsNullOrWhiteSpace(query))
+                return false;
+
+            int wordCount = query.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length;
+            if (wordCount > 12)
+                return false;
+
+            if (CoreFollowUpPronounRegex.IsMatch(query))
+                return true;
+
+            if (FollowUpPronounRegex.IsMatch(query) && wordCount <= 5)
+                return true;
+
+            return query.Contains("what happens", StringComparison.OrdinalIgnoreCase)
                 || query.Contains("stop working", StringComparison.OrdinalIgnoreCase)
                 || query.Contains("still work", StringComparison.OrdinalIgnoreCase)
                 || query.Contains("will break", StringComparison.OrdinalIgnoreCase)

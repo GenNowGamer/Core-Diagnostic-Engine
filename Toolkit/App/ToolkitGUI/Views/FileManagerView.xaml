@@ -206,12 +206,12 @@
         <Border Grid.Row="1" Style="{StaticResource CardStyle}" Margin="0,10,0,0">
             <Grid Margin="10">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,140,0">
-                    <Button Content="Open" Style="{StaticResource ActionButtonStyle}" Width="100" Margin="0,0,8,0" Click="OpenSelected_Click"/>
-                    <Button Content="Copy" Style="{StaticResource ActionButtonStyle}" Width="100" Margin="0,0,8,0" Click="CopySelected_Click"/>
-                    <Button Content="Move" Style="{StaticResource ActionButtonStyle}" Width="100" Margin="0,0,8,0" Click="MoveSelected_Click"/>
-                    <Button Content="Delete" Style="{StaticResource ActionButtonStyle}" Width="100" Margin="0,0,8,0" Click="DeleteSelected_Click"/>
-                    <Button Content="New Folder" Style="{StaticResource ActionButtonStyle}" Width="120" Margin="0,0,8,0" Click="NewFolder_Click"/>
-                    <Button x:Name="SplitViewButton" Content="Split View" Style="{StaticResource ActionButtonStyle}" Width="120" Margin="0,0,8,0" Click="SplitView_Click"/>
+                    <Button Content="Open" Style="{StaticResource ActionButtonStyle}" Width="100" Margin="0,0,8,0" ToolTip="Open the selected folder or launch the selected file." Click="OpenSelected_Click"/>
+                    <Button Content="Copy" Style="{StaticResource ActionButtonStyle}" Width="100" Margin="0,0,8,0" ToolTip="Copy checked or selected files/folders to a target folder or the opposite Split View pane." Click="CopySelected_Click"/>
+                    <Button Content="Move" Style="{StaticResource ActionButtonStyle}" Width="100" Margin="0,0,8,0" ToolTip="Move checked or selected files/folders to a target folder or the opposite Split View pane." Click="MoveSelected_Click"/>
+                    <Button Content="Delete" Style="{StaticResource ActionButtonStyle}" Width="100" Margin="0,0,8,0" ToolTip="Delete checked or selected files/folders (deletion can be permanent depending on drive/WinPE state)." Click="DeleteSelected_Click"/>
+                    <Button Content="New Folder" Style="{StaticResource ActionButtonStyle}" Width="120" Margin="0,0,8,0" ToolTip="Create a new folder in the active pane's current directory." Click="NewFolder_Click"/>
+                    <Button x:Name="SplitViewButton" Content="Split View" Style="{StaticResource ActionButtonStyle}" Width="120" Margin="0,0,8,0" ToolTip="Toggle dual-pane Split View to copy or move files side-by-side between drives or folders." Click="SplitView_Click"/>
                     <TextBlock x:Name="StatusText" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" Margin="12,0,0,0"/>
                 </StackPanel>
                 <Button x:Name="AskAssistantButton" Content="💬  Ask Assistant"

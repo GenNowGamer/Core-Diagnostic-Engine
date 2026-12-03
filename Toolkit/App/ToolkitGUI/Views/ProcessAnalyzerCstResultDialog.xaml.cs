@@ -567,6 +567,12 @@ namespace ToolkitGUI.Views
         private void AssistantSelectCheckBox_Click(object sender, RoutedEventArgs e)
             => ContextChanged?.Invoke(this, EventArgs.Empty);
 
+        private void FindingPickCheckBox_Click(object sender, RoutedEventArgs e)
+        {
+            RefreshSelectionSummary();
+            ContextChanged?.Invoke(this, EventArgs.Empty);
+        }
+
         // ─── Built-in Assistant Context ──────────────────────────────────────────
 
         public string ToolId => "CstScan";
@@ -814,11 +820,11 @@ namespace ToolkitGUI.Views
                 return;
             }
 
-            var selected = _presentation.Findings.Where(f => f.IsSelected).ToList();
+            var selected = _presentation.Findings.Where(f => f.IsSelected && f.CanRemediate).ToList();
             if (selected.Count == 0)
             {
                 MessageBox.Show(
-                    "Select at least one finding before running a remediation action.",
+                    "Select at least one actionable finding before running a remediation action.",
                     "CST Scan",
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);

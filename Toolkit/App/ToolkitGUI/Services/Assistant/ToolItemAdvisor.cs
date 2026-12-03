@@ -31,7 +31,25 @@ namespace ToolkitGUI.Services.Assistant
                 ["ApplicationFrameHost"] = ("Hosts modern Windows Store / UWP app windows (including Windows Settings).", true, null),
                 ["RuntimeBroker"] = ("Manages permissions (camera, mic, location) for modern Windows apps.", true, null),
                 ["TabTip"] = ("Windows Touch Keyboard and Handwriting Panel service.", true, null),
-                ["msedgewebview2"] = ("Embedded Microsoft Edge browser engine used by Windows Widgets, Teams, and desktop apps.", false, null),
+                ["msedgewebview2"] = ("Embedded Microsoft Edge WebView2 browser engine used by Windows 11 Search/Widgets, Microsoft 365 login screens, Teams, and desktop apps. Multiple processes are normal (multi-process architecture for rendering, GPU, network, and per-app instances).", true, "Only terminate a specific instance if it is clearly frozen or leaking CPU/RAM (the host app or Windows will usually respawn it). Do not uninstall or block msedgewebview2.exe — doing so breaks login screens, Windows 11 features, and desktop app UIs."),
+                ["OfficeClickToRun"] = ("Microsoft 365 / Office Click-to-Run virtualization and update service.", true, "Do not terminate while Office apps are open or updating — ending it can crash open Word/Excel/Outlook documents or interrupt Office repairs."),
+                ["TiWorker"] = ("Windows Modules Installer Worker (applies Windows Updates, SFC, and DISM servicing changes).", true, "Do not terminate while Windows Update, SFC, or DISM is running — interrupting servicing can corrupt pending updates."),
+                ["TrustedInstaller"] = ("Windows Modules Installer service that owns protected Windows system files and update servicing.", true, "Do not terminate during Windows Update or system repairs — wait for servicing to finish."),
+                ["MoUsoCoreWorker"] = ("Windows Update Orchestrator worker managing background Windows Update downloads and installs.", true, "Avoid terminating while Windows Updates are downloading or installing; let the update cycle complete."),
+                ["WUDFHost"] = ("Windows User-Mode Driver Framework host for USB, audio, biometric, and peripheral drivers.", true, "Keep running — terminating it can disconnect USB/hardware peripherals or cause driver resets."),
+                ["sihost"] = ("Shell Infrastructure Host managing Windows taskbar, Start Menu, and modern shell visuals.", true, "Keep running — terminating it breaks the Windows shell and taskbar until restarted."),
+                ["ctfmon"] = ("Windows CTF Loader managing keyboard layouts, language bar, IME, and text input.", true, "Keep running — ending it can break typing in Windows Search, Settings, and UWP apps."),
+                ["taskhostw"] = ("Host Process for Windows Tasks running scheduled Windows background tasks.", true, "Keep running unless a specific task is confirmed stuck; ending it can interrupt Windows maintenance tasks."),
+                ["smartscreen"] = ("Windows Defender SmartScreen reputation check for downloaded apps and files.", true, "Keep running — SmartScreen protects against malicious downloads and unrecognized executables."),
+                ["SearchIndexer"] = ("Windows Search Indexer maintaining the file and email search index.", true, "Avoid terminating directly; if disk/CPU usage is high, pause or rebuild the index via Indexing Options instead."),
+                ["RtkAudUService64"] = ("Realtek Audio Universal Service managing sound output, jack detection, and audio enhancements.", true, "Keep running — terminating it can mute audio or break headphone/microphone jack detection."),
+                ["AMDRSServ"] = ("AMD Radeon Software host service managing display and GPU features.", true, "Keep running — terminating it can disrupt display settings or GPU monitoring."),
+                ["atiesrxx"] = ("AMD External Events Utility service for display driver hotkeys and power events.", true, "Keep running — part of the AMD display driver stack."),
+                ["atieclxx"] = ("AMD External Events Client Module for display driver management.", true, "Keep running — part of the AMD display driver stack."),
+                ["igfxEM"] = ("Intel Graphics Executable Main Module managing display profiles and hotkeys.", true, "Keep running — part of the Intel display driver stack."),
+                ["igfxCUIService"] = ("Intel HD Graphics Control Panel Service.", true, "Keep running — part of the Intel display driver stack."),
+                ["OneApp.IGCC.WinService"] = ("Intel Graphics Command Center background service.", true, "Keep running — manages Intel display and graphics settings."),
+                ["IntelCpHDCPSvc"] = ("Intel Content Protection HDCP Service for HDMI/DisplayPort protected video playback.", true, "Keep running — ending it can break HDMI/DisplayPort video playback in streaming apps."),
                 ["NVDisplay.Container"] = ("NVIDIA display driver service managing monitor output, resolution, and GPU settings.", true, null),
                 ["nvcontainer"] = ("NVIDIA background container managing GPU telemetry, ShadowPlay, and driver services.", true, null),
                 ["NVIDIA Overlay"] = ("NVIDIA GeForce Experience / NVIDIA App in-game overlay and screen recording.", false, "To keep it off permanently, disable NVIDIA Overlay inside the NVIDIA App settings."),
@@ -39,7 +57,7 @@ namespace ToolkitGUI.Services.Assistant
                 ["Widgets"] = ("Windows 11 Widgets board and taskbar news/weather feed.", false, "To keep it off permanently, toggle off Settings → Personalization → Taskbar → Widgets."),
                 ["OneDrive"] = ("Microsoft OneDrive cloud file synchronization client.", false, "To keep it off permanently, disable OneDrive in Startup Manager or unlink it in OneDrive Settings."),
                 ["Teams"] = ("Microsoft Teams desktop communications client.", false, "To keep it off permanently, disable Microsoft Teams in Startup Manager or turn off Auto-start in Teams Settings."),
-                ["dotnet"] = (".NET runtime host executing a .NET application, build tool, or background service.", false, null)
+                ["dotnet"] = (".NET runtime host executing a .NET application, build tool, or background service.", true, "Inspect the Command line first to see which .NET app, service, or build tool it is hosting before terminating.")
             };
 
         private static readonly string[] SecurityProcessPatterns =
@@ -53,7 +71,7 @@ namespace ToolkitGUI.Services.Assistant
         private static readonly string[] EssentialProgramPatterns =
         {
             "visual c++", "microsoft .net", ".net runtime", "windows desktop runtime",
-            "asp.net", "directx", "vulkan", "openal", "chipset", "graphics driver",
+            "asp.net", "webview2", "directx", "vulkan", "openal", "chipset", "graphics driver",
             "audio driver", "realtek", "intel(r) management", "amd software", "nvidia graphics"
         };
 
@@ -147,6 +165,20 @@ namespace ToolkitGUI.Services.Assistant
                 };
             }
 
+            if (inUserWritable && string.IsNullOrEmpty(knownInfo.Description))
+            {
+                return new AssistantResponseCard
+                {
+                    Title = item.Title,
+                    Verdict = AssistantVerdict.Caution,
+                    VerdictLabel = "CAUTION",
+                    Summary = "Running from a user-writable directory (AppData/Temp/ProgramData/Public) without verified signature status.",
+                    Evidence = evidence,
+                    Recommendation = "Enable Deep scan (Signatures) or run a CST scan on this process before trusting or terminating it.",
+                    SourceReference = "Process Analyzer Heuristics"
+                };
+            }
+
             var procCombined = $"{name} {path} {publisher}";
             foreach (var secPattern in SecurityProcessPatterns)
             {
@@ -187,20 +219,24 @@ namespace ToolkitGUI.Services.Assistant
 
             if (!string.IsNullOrEmpty(knownInfo.Description) && knownInfo.KeepRecommended)
             {
+                bool hasCustomCautionNote = !string.IsNullOrWhiteSpace(knownInfo.KeepOffTip);
                 return new AssistantResponseCard
                 {
                     Title = item.Title,
-                    Verdict = AssistantVerdict.KeepRecommended,
-                    VerdictLabel = "KEEP RECOMMENDED",
+                    Verdict = hasCustomCautionNote ? AssistantVerdict.Caution : AssistantVerdict.KeepRecommended,
+                    VerdictLabel = hasCustomCautionNote ? "CAUTION" : "KEEP RECOMMENDED",
                     Summary = knownInfo.Description,
                     Evidence = evidence,
-                    Recommendation = "Windows Shell / system component — keep running unless this specific UI is frozen (Windows will usually restart it automatically if ended).",
+                    Recommendation = hasCustomCautionNote
+                        ? knownInfo.KeepOffTip!
+                        : "Windows Shell / system component — keep running unless this specific UI is frozen (Windows will usually restart it automatically if ended).",
                     SourceReference = "Process Analyzer Knowledge Base"
                 };
             }
 
-            if (isWindowsComponentDir || (publisher.Contains("Microsoft", StringComparison.OrdinalIgnoreCase)
-                && signed.Equals("Yes", StringComparison.OrdinalIgnoreCase)))
+            if (string.IsNullOrEmpty(knownInfo.Description)
+                && (isWindowsComponentDir || (publisher.Contains("Microsoft", StringComparison.OrdinalIgnoreCase)
+                    && signed.Equals("Yes", StringComparison.OrdinalIgnoreCase))))
             {
                 var summary = !string.IsNullOrEmpty(knownInfo.Description)
                     ? knownInfo.Description
@@ -228,22 +264,41 @@ namespace ToolkitGUI.Services.Assistant
                         ? $"Background or user process belonging to {product}."
                         : "Standard user or third-party application process."));
 
-            if (IsImpactQuestion(userQuery))
+            bool isKnownOptionalApp = !string.IsNullOrEmpty(knownInfo.Description);
+            bool isVerifiedSignedThirdPartyApp = signed.Equals("Yes", StringComparison.OrdinalIgnoreCase) && !inUserWritable;
+            if (isKnownOptionalApp || isVerifiedSignedThirdPartyApp)
             {
-                appSummary = $"No — ending this user application process only closes that app without damaging Windows. ({appSummary})";
+                if (IsImpactQuestion(userQuery))
+                {
+                    appSummary = $"No — ending this user application process only closes that app without damaging Windows. ({appSummary})";
+                }
+
+                var baseRec = "Safe to terminate if frozen or consuming excessive CPU/RAM (save any open work in that app first).";
+                var note = BuildProcessNote(knownInfo.KeepOffTip, inStartup, cmd, parentName, pathLower);
+
+                return new AssistantResponseCard
+                {
+                    Title = item.Title,
+                    Verdict = AssistantVerdict.SafeToDisable,
+                    VerdictLabel = "SAFE TO END",
+                    Summary = appSummary,
+                    Evidence = evidence,
+                    Recommendation = string.IsNullOrEmpty(note) ? baseRec : $"{baseRec} {note}",
+                    SourceReference = "Process Analyzer Heuristics"
+                };
             }
 
-            var baseRec = "Safe to terminate if frozen or consuming excessive CPU/RAM (save any open work in that app first).";
-            var note = BuildProcessNote(knownInfo.KeepOffTip, inStartup, cmd, parentName, pathLower);
+            var unknownRec = "Verify what this process belongs to (and enable Deep scan (Signatures) if Signed is '—') before terminating; save any open work first.";
+            var unknownNote = BuildProcessNote(null, inStartup, cmd, parentName, pathLower);
 
             return new AssistantResponseCard
             {
                 Title = item.Title,
-                Verdict = AssistantVerdict.SafeToDisable,
-                VerdictLabel = "SAFE TO END",
+                Verdict = AssistantVerdict.Caution,
+                VerdictLabel = "CAUTION",
                 Summary = appSummary,
                 Evidence = evidence,
-                Recommendation = string.IsNullOrEmpty(note) ? baseRec : $"{baseRec} {note}",
+                Recommendation = string.IsNullOrEmpty(unknownNote) ? unknownRec : $"{unknownRec} {unknownNote}",
                 SourceReference = "Process Analyzer Heuristics"
             };
         }
