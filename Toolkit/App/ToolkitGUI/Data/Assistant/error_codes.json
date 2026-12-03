@@ -1,0 +1,578 @@
+[
+  {
+    "id": "bsod-7b",
+    "category": "BSOD Stop Code",
+    "codes": [ "0x0000007B", "0x7B", "INACCESSIBLE_BOOT_DEVICE" ],
+    "title": "0x0000007B — INACCESSIBLE_BOOT_DEVICE",
+    "severity": "Suspicious",
+    "summary": "Windows lost access to the system/boot partition during startup. Typically caused by AHCI/RAID/NVMe storage controller mode changes, corrupt BCD, or failing boot drive.",
+    "commonCauses": [
+      "BIOS SATA/NVMe controller mode changed (AHCI vs RAID/RST)",
+      "Corrupt BCD store or missing storage driver",
+      "Failing SSD/HDD or loose NVMe/SATA connection"
+    ],
+    "recommendedTool": "Bootloader Repair / S.M.A.R.T. Analyzer",
+    "recommendation": "Check BIOS storage mode (AHCI vs Intel VMD/RAID), inspect drive health in S.M.A.R.T. Analyzer, and run Bootloader Repair or OS Repair if the drive is healthy."
+  },
+  {
+    "id": "bsod-ef",
+    "category": "BSOD Stop Code",
+    "codes": [ "0x000000EF", "0xEF", "CRITICAL_PROCESS_DIED" ],
+    "title": "0x000000EF — CRITICAL_PROCESS_DIED",
+    "severity": "Suspicious",
+    "summary": "A critical Windows user-mode or kernel process (e.g., csrss.exe, wininit.exe, lsass.exe) terminated unexpectedly.",
+    "commonCauses": [
+      "Corrupt Windows system files or failed update",
+      "Failing SSD/NVMe dropping pagefile or system reads",
+      "Malware tampering or incompatible third-party security driver"
+    ],
+    "recommendedTool": "OS Repair / S.M.A.R.T. Analyzer / Malware Cleanup",
+    "recommendation": "Check S.M.A.R.T. Analyzer first to rule out drive failure, then run OS Repair (DISM + SFC) and Malware Cleanup (CST)."
+  },
+  {
+    "id": "bsod-1a",
+    "category": "BSOD Stop Code",
+    "codes": [ "0x0000001A", "0x1A", "MEMORY_MANAGEMENT" ],
+    "title": "0x0000001A — MEMORY_MANAGEMENT",
+    "severity": "Suspicious",
+    "summary": "Severe memory management error in the Windows kernel, strongly associated with faulty RAM, unstable XMP/EXPO overclocks, or pagefile corruption on a failing disk.",
+    "commonCauses": [
+      "Defective RAM stick or unstable XMP/DOCP memory profile",
+      "Corrupt pagefile or failing storage drive",
+      "Faulty kernel-mode driver"
+    ],
+    "recommendedTool": "Diag & Repair / CHU Pre-Boot / S.M.A.R.T. Analyzer",
+    "recommendation": "Run CHU Pre-Boot memory stress test (or Windows Memory Diagnostic) and test sticks individually; also check S.M.A.R.T. Analyzer for disk errors."
+  },
+  {
+    "id": "bsod-3b",
+    "category": "BSOD Stop Code",
+    "codes": [ "0x0000003B", "0x3B", "SYSTEM_SERVICE_EXCEPTION" ],
+    "title": "0x0000003B — SYSTEM_SERVICE_EXCEPTION",
+    "severity": "Caution",
+    "summary": "An exception occurred while executing a routine transitioning from non-privileged code to privileged kernel code, commonly triggered by a buggy driver.",
+    "commonCauses": [
+      "Outdated or corrupt GPU, network, or antivirus driver",
+      "Corrupt Windows system files",
+      "Unstable CPU/RAM overclock"
+    ],
+    "recommendedTool": "System Health / OS Repair",
+    "recommendation": "Inspect crash dump/event details in System Health to identify the faulting .sys driver, update or roll back that driver, and run OS Repair (SFC/DISM)."
+  },
+  {
+    "id": "bsod-d1",
+    "category": "BSOD Stop Code",
+    "codes": [ "0x000000D1", "0xD1", "DRIVER_IRQL_NOT_LESS_OR_EQUAL" ],
+    "title": "0x000000D1 — DRIVER_IRQL_NOT_LESS_OR_EQUAL",
+    "severity": "Caution",
+    "summary": "A kernel-mode driver attempted to access pageable memory at a process IRQL that was too high.",
+    "commonCauses": [
+      "Buggy network (ndis.sys, e1d68x64.sys), storage, or Wi-Fi driver",
+      "Third-party VPN, firewall, or antivirus filter driver",
+      "Outdated chipset or USB controller driver"
+    ],
+    "recommendedTool": "System Health / Startup Manager",
+    "recommendation": "Check System Health crash/reliability logs for the offending driver name, update/uninstall the driver or VPN/AV filter, and verify in Startup Manager (Drivers)."
+  },
+  {
+    "id": "bsod-0a",
+    "category": "BSOD Stop Code",
+    "codes": [ "0x0000000A", "0x0A", "IRQL_NOT_LESS_OR_EQUAL" ],
+    "title": "0x0000000A — IRQL_NOT_LESS_OR_EQUAL",
+    "severity": "Caution",
+    "summary": "Windows or a driver attempted to reference an invalid memory address at an elevated interrupt request level.",
+    "commonCauses": [
+      "Incompatible or corrupt device driver",
+      "Faulty RAM or unstable memory timings",
+      "Corrupt OS files after an interrupted update"
+    ],
+    "recommendedTool": "System Health / CHU Pre-Boot / OS Repair",
+    "recommendation": "Check System Health for the faulting module, run CHU Pre-Boot RAM diagnostics if random, and run OS Repair."
+  },
+  {
+    "id": "bsod-50",
+    "category": "BSOD Stop Code",
+    "codes": [ "0x00000050", "0x50", "PAGE_FAULT_IN_NONPAGED_AREA" ],
+    "title": "0x00000050 — PAGE_FAULT_IN_NONPAGED_AREA",
+    "severity": "Caution",
+    "summary": "Invalid system memory was referenced by a driver or hardware subsystem.",
+    "commonCauses": [
+      "Defective RAM or VRAM",
+      "Faulty antivirus/security filter driver",
+      "NTFS volume corruption or failing drive"
+    ],
+    "recommendedTool": "S.M.A.R.T. Analyzer / CHU Pre-Boot / System Health",
+    "recommendation": "Run S.M.A.R.T. Analyzer and CHU Pre-Boot memory test, check NTFS health, and inspect recently installed drivers or AV software."
+  },
+  {
+    "id": "bsod-7e",
+    "category": "BSOD Stop Code",
+    "codes": [ "0x0000007E", "0x7E", "SYSTEM_THREAD_EXCEPTION_NOT_HANDLED" ],
+    "title": "0x0000007E — SYSTEM_THREAD_EXCEPTION_NOT_HANDLED",
+    "severity": "Caution",
+    "summary": "A system thread generated an exception that the error handler did not catch.",
+    "commonCauses": [
+      "Incompatible GPU, audio, or chipset driver",
+      "Insufficient disk space on the OS volume",
+      "Corrupt system binary or BIOS incompatibility"
+    ],
+    "recommendedTool": "System Health / Temp File Cleaner / OS Repair",
+    "recommendation": "Verify free space on C:, inspect System Health for the faulting driver, and run OS Repair (DISM + SFC)."
+  },
+  {
+    "id": "bsod-f4",
+    "category": "BSOD Stop Code",
+    "codes": [ "0x000000F4", "0xF4", "CRITICAL_OBJECT_TERMINATION" ],
+    "title": "0x000000F4 — CRITICAL_OBJECT_TERMINATION",
+    "severity": "Suspicious",
+    "summary": "A critical process or thread exited unexpectedly — frequently seen when a boot SSD/HDD disconnects or drops I/O mid-session.",
+    "commonCauses": [
+      "Failing SSD/NVMe controller or bad SATA/power cable",
+      "Sleep/power-state disconnect on NVMe/SATA",
+      "Corrupt OS system files"
+    ],
+    "recommendedTool": "S.M.A.R.T. Analyzer / OS Repair",
+    "recommendation": "Run S.M.A.R.T. Analyzer immediately to check for controller/link/reallocated errors and back up user data before attempting repairs."
+  },
+  {
+    "id": "bsod-116",
+    "category": "BSOD Stop Code",
+    "codes": [ "0x00000116", "0x116", "VIDEO_TDR_FAILURE" ],
+    "title": "0x00000116 — VIDEO_TDR_FAILURE",
+    "severity": "Caution",
+    "summary": "The display driver failed to respond within the Timeout Detection and Recovery (TDR) window and could not be reset.",
+    "commonCauses": [
+      "Corrupt or unstable GPU driver (nvlddmkm.sys / amdkmdag.sys / igdkmd64.sys)",
+      "GPU overheating, dust buildup, or insufficient PSU power",
+      "Failing GPU hardware or unstable GPU overclock"
+    ],
+    "recommendedTool": "Diag & Repair / System Health",
+    "recommendation": "Check GPU temperatures and run GPU stress diagnostics in Diag & Repair; clean-reinstall the GPU driver (DDU) if hardware passes."
+  },
+  {
+    "id": "bsod-124",
+    "category": "BSOD Stop Code",
+    "codes": [ "0x00000124", "0x124", "WHEA_UNCORRECTABLE_ERROR" ],
+    "title": "0x00000124 — WHEA_UNCORRECTABLE_ERROR",
+    "severity": "Suspicious",
+    "summary": "Fatal hardware error reported by Windows Hardware Error Architecture (WHEA) — almost always a physical hardware or thermal/voltage fault.",
+    "commonCauses": [
+      "CPU overheating, failing VRM, or unstable overclock/undervolt",
+      "Failing NVMe SSD (PCIe/WHEA bus error)",
+      "Defective RAM, motherboard PCIe slot, or PSU"
+    ],
+    "recommendedTool": "CHU Pre-Boot / S.M.A.R.T. Analyzer / System Health",
+    "recommendation": "Reset BIOS to stock defaults (disable OC/XMP temporarily), check thermals, inspect S.M.A.R.T. Analyzer for NVMe errors, and run CHU Pre-Boot hardware tests."
+  },
+  {
+    "id": "bsod-133",
+    "category": "BSOD Stop Code",
+    "codes": [ "0x00000133", "0x133", "DPC_WATCHDOG_VIOLATION" ],
+    "title": "0x00000133 — DPC_WATCHDOG_VIOLATION",
+    "severity": "Caution",
+    "summary": "A Deferred Procedure Call (DPC) ran longer than the allowed watchdog threshold, freezing the CPU core.",
+    "commonCauses": [
+      "Outdated SSD/NVMe firmware or storage driver",
+      "Buggy Wi-Fi, audio, or USB docking-station driver",
+      "Hardware interrupt hang"
+    ],
+    "recommendedTool": "System Health / S.M.A.R.T. Analyzer",
+    "recommendation": "Check System Health for recent driver/storage timeouts, update storage/Wi-Fi drivers and SSD firmware, and verify drive health."
+  },
+  {
+    "id": "bsod-ed",
+    "category": "BSOD Stop Code",
+    "codes": [ "0x000000ED", "0xED", "UNMOUNTABLE_BOOT_VOLUME" ],
+    "title": "0x000000ED — UNMOUNTABLE_BOOT_VOLUME",
+    "severity": "Suspicious",
+    "summary": "Windows cannot mount the boot NTFS volume during startup.",
+    "commonCauses": [
+      "Corrupt NTFS filesystem or MFT on the OS partition",
+      "Failing SSD/HDD with unreadable sectors",
+      "Damaged VBR/boot sector"
+    ],
+    "recommendedTool": "Storage Recovery / S.M.A.R.T. Analyzer / Bootloader Repair",
+    "recommendation": "Back up critical data first if accessible, check S.M.A.R.T. Analyzer, then use Storage Recovery / chkdsk and Bootloader Repair."
+  },
+  {
+    "id": "bsod-24",
+    "category": "BSOD Stop Code",
+    "codes": [ "0x00000024", "0x24", "NTFS_FILE_SYSTEM" ],
+    "title": "0x00000024 — NTFS_FILE_SYSTEM",
+    "severity": "Suspicious",
+    "summary": "A problem occurred in ntfs.sys while reading or writing the NTFS filesystem.",
+    "commonCauses": [
+      "Severe NTFS volume or MFT corruption",
+      "Bad sectors on the drive",
+      "Corrupt third-party disk filter driver"
+    ],
+    "recommendedTool": "Storage Recovery / S.M.A.R.T. Analyzer",
+    "recommendation": "Check S.M.A.R.T. Analyzer for bad sectors first; if healthy, run filesystem repair in Storage Recovery or chkdsk /f."
+  },
+  {
+    "id": "bsod-9f",
+    "category": "BSOD Stop Code",
+    "codes": [ "0x0000009F", "0x9F", "DRIVER_POWER_STATE_FAILURE" ],
+    "title": "0x0000009F — DRIVER_POWER_STATE_FAILURE",
+    "severity": "Caution",
+    "summary": "A driver failed to complete a power-state transition (sleep, hibernate, or shutdown) within the timeout.",
+    "commonCauses": [
+      "USB device, dock, or Bluetooth/Wi-Fi driver hanging on sleep",
+      "Outdated chipset/ACPI or GPU driver",
+      "Corrupt Fast Startup hibernation state"
+    ],
+    "recommendedTool": "System Health / Fast Fixes",
+    "recommendation": "Disconnect external USB hubs/docks to isolate, update chipset/network/GPU drivers, and consider disabling Fast Startup during troubleshooting."
+  },
+  {
+    "id": "bsod-139",
+    "category": "BSOD Stop Code",
+    "codes": [ "0x00000139", "0x139", "KERNEL_SECURITY_CHECK_FAILURE" ],
+    "title": "0x00000139 — KERNEL_SECURITY_CHECK_FAILURE",
+    "severity": "Caution",
+    "summary": "The kernel detected corruption of a critical data structure (such as a stack cookie or list entry).",
+    "commonCauses": [
+      "Buggy kernel driver or anti-cheat/antivirus driver",
+      "Corrupt Windows system files",
+      "Faulty RAM"
+    ],
+    "recommendedTool": "OS Repair / CHU Pre-Boot / System Health",
+    "recommendation": "Run OS Repair (SFC + DISM), test RAM with CHU Pre-Boot if recurring, and check recently installed drivers."
+  },
+  {
+    "id": "bsod-c000021a",
+    "category": "BSOD Stop Code",
+    "codes": [ "0xC000021A", "STATUS_SYSTEM_PROCESS_TERMINATED" ],
+    "title": "0xC000021A — STATUS_SYSTEM_PROCESS_TERMINATED",
+    "severity": "Suspicious",
+    "summary": "Winlogon or CSRSS terminated unexpectedly, forcing Windows into a hard stop.",
+    "commonCauses": [
+      "Corrupt system files or mismatched DLLs after a failed update",
+      "Bad registry hive or broken third-party GINA/credential provider",
+      "Driver signature enforcement or Secure Boot mismatch"
+    ],
+    "recommendedTool": "OS Repair / Bootloader Repair",
+    "recommendation": "Boot to WinPE/Recovery and run offline OS Repair (DISM / SFC) or restore a known-good registry backup."
+  },
+  {
+    "id": "bsod-c000000e",
+    "category": "BSOD Stop Code",
+    "codes": [ "0xC000000E", "BOOT_DEVICE_INACCESSIBLE" ],
+    "title": "0xC000000E — Required Boot Device Inaccessible",
+    "severity": "Suspicious",
+    "summary": "Windows Boot Manager cannot locate the OS partition referenced in the BCD store.",
+    "commonCauses": [
+      "Corrupt BCD or missing EFI system partition entry",
+      "Cloned drive with mismatched disk/partition GUID",
+      "Disconnected or failing boot SSD"
+    ],
+    "recommendedTool": "Bootloader Repair / Storage Recovery",
+    "recommendation": "Verify the drive is detected in BIOS/Storage Recovery, then rebuild the EFI/BCD store using Bootloader Repair."
+  },
+  {
+    "id": "win-80070005",
+    "category": "Windows / DISM Error",
+    "codes": [ "0x80070005" ],
+    "title": "0x80070005 — E_ACCESSDENIED (Access Denied)",
+    "severity": "Caution",
+    "summary": "Windows, Windows Update, or a repair tool lacked permissions to access a required file, registry key, or service.",
+    "commonCauses": [
+      "Operation not run as Administrator",
+      "Third-party antivirus or endpoint protection blocking writes",
+      "Corrupt ACLs/permissions on SoftwareDistribution or System32"
+    ],
+    "recommendedTool": "Fast Fixes / Hijack Repair / Malware Cleanup",
+    "recommendation": "Ensure CDE is running elevated, temporarily check if third-party AV is blocking, and run Malware Cleanup / Hijack Repair if permissions were tampered with."
+  },
+  {
+    "id": "win-80070002",
+    "category": "Windows / DISM Error",
+    "codes": [ "0x80070002" ],
+    "title": "0x80070002 — ERROR_FILE_NOT_FOUND",
+    "severity": "Caution",
+    "summary": "Windows Update or an installer could not find expected staged files.",
+    "commonCauses": [
+      "Corrupt or incomplete Windows Update cache (SoftwareDistribution)",
+      "Missing or moved installer/package payload",
+      "Incorrect system clock or interrupted update"
+    ],
+    "recommendedTool": "Fast Fixes / OS Repair",
+    "recommendation": "Reset Windows Update components (wuauserv/BITS/SoftwareDistribution) via Fast Fixes, then re-run OS Repair."
+  },
+  {
+    "id": "win-80070003",
+    "category": "Windows / DISM Error",
+    "codes": [ "0x80070003" ],
+    "title": "0x80070003 — ERROR_PATH_NOT_FOUND",
+    "severity": "Caution",
+    "summary": "The system cannot find the path specified (missing directory, drive letter, or mount point).",
+    "commonCauses": [
+      "Missing or unmounted EFI/Recovery/Temp folder",
+      "Broken environment variable or redirected user folder",
+      "Corrupt SoftwareDistribution download folder"
+    ],
+    "recommendedTool": "Fast Fixes / Storage Recovery",
+    "recommendation": "Verify target drive/paths exist and reset Windows Update cache via Fast Fixes if occurring during updates."
+  },
+  {
+    "id": "win-80070020",
+    "category": "Windows / DISM Error",
+    "codes": [ "0x80070020" ],
+    "title": "0x80070020 — ERROR_SHARING_VIOLATION",
+    "severity": "Caution",
+    "summary": "A file required by Windows Update, DISM, or backup is locked by another process.",
+    "commonCauses": [
+      "Antivirus real-time scanner locking staged files",
+      "Background updater or pending reboot holding a file handle"
+    ],
+    "recommendedTool": "Process Analyzer / Fast Fixes",
+    "recommendation": "Reboot to clear pending file locks or check Process Analyzer for processes holding handles; retry after reboot."
+  },
+  {
+    "id": "win-80070070",
+    "category": "Windows / DISM Error",
+    "codes": [ "0x80070070" ],
+    "title": "0x80070070 — ERROR_DISK_FULL",
+    "severity": "Caution",
+    "summary": "Not enough free disk space on the target volume (often C: or the EFI/WinRE partition) to complete the operation.",
+    "commonCauses": [
+      "OS drive critically low on free space",
+      "Full EFI System Partition (ESP) or WinRE partition"
+    ],
+    "recommendedTool": "Temp File Cleaner / File Manager",
+    "recommendation": "Run Temp File Cleaner and inspect large folders (Windows.old, Recycle Bin, Logs) in File Manager to free space."
+  },
+  {
+    "id": "win-8007045d",
+    "category": "Windows / DISM Error",
+    "codes": [ "0x8007045D" ],
+    "title": "0x8007045D — ERROR_IO_DEVICE (I/O Device Error)",
+    "severity": "Suspicious",
+    "summary": "The request could not be performed because of an I/O device error — a strong indicator of a failing drive, bad cable, or bad sectors.",
+    "commonCauses": [
+      "Failing SSD/HDD or bad sectors",
+      "Loose/faulty SATA/USB cable or failing USB enclosure",
+      "Unreadable optical/USB media"
+    ],
+    "recommendedTool": "S.M.A.R.T. Analyzer / Storage Recovery",
+    "recommendation": "Stop heavy writes immediately, check S.M.A.R.T. Analyzer, and back up critical user data before attempting repairs."
+  },
+  {
+    "id": "win-80070570",
+    "category": "Windows / DISM Error",
+    "codes": [ "0x80070570" ],
+    "title": "0x80070570 — ERROR_FILE_CORRUPT",
+    "severity": "Suspicious",
+    "summary": "The file or directory is corrupted and unreadable.",
+    "commonCauses": [
+      "NTFS filesystem corruption or unsafe power-off",
+      "Corrupt installation USB/ISO media",
+      "Failing storage drive or bad RAM corrupting writes"
+    ],
+    "recommendedTool": "S.M.A.R.T. Analyzer / Storage Recovery",
+    "recommendation": "Check S.M.A.R.T. Analyzer, run chkdsk / filesystem repair in Storage Recovery, and verify installation media if during setup."
+  },
+  {
+    "id": "win-800f081f",
+    "category": "Windows / DISM Error",
+    "codes": [ "0x800F081F" ],
+    "title": "0x800F081F — CBS_E_SOURCE_MISSING (DISM Source Files Not Found)",
+    "severity": "Caution",
+    "summary": "DISM /RestoreHealth could not find healthy component files in the local component store or Windows Update.",
+    "commonCauses": [
+      "Offline machine with no local install.wim/install.esd source specified",
+      "Corrupt WinSxS component store",
+      "Windows Update blocked or offline"
+    ],
+    "recommendedTool": "OS Repair",
+    "recommendation": "In OS Repair, supply a matching Windows ISO/install.wim as the DISM repair source, or restore network connectivity and retry."
+  },
+  {
+    "id": "win-800f0906",
+    "category": "Windows / DISM Error",
+    "codes": [ "0x800F0906", "0x800F0907" ],
+    "title": "0x800F0906 / 0x800F0907 — DISM Download / Group Policy Blocked",
+    "severity": "Caution",
+    "summary": "DISM could not download repair files from Windows Update (no internet, WSUS restriction, or proxy block).",
+    "commonCauses": [
+      "No active internet connection or proxy/WinHTTP block",
+      "WSUS policy blocking Windows Update feature-on-demand downloads"
+    ],
+    "recommendedTool": "OS Repair / Post-Op",
+    "recommendation": "Verify network/WinHTTP proxy in Post-Op or Fast Fixes, or point OS Repair DISM to a local Windows ISO/WIM source."
+  },
+  {
+    "id": "win-80073712",
+    "category": "Windows / DISM Error",
+    "codes": [ "0x80073712" ],
+    "title": "0x80073712 — ERROR_SXS_COMPONENT_STORE_CORRUPT",
+    "severity": "Caution",
+    "summary": "The Windows Component Store (WinSxS) is corrupted.",
+    "commonCauses": [
+      "Interrupted Windows Update or power loss during servicing",
+      "Disk corruption affecting C:\\Windows\\WinSxS"
+    ],
+    "recommendedTool": "OS Repair",
+    "recommendation": "Run OS Repair (DISM /RestoreHealth followed by SFC /scannow). Check S.M.A.R.T. Analyzer if corruption returns."
+  },
+  {
+    "id": "win-80240034",
+    "category": "Windows / DISM Error",
+    "codes": [ "0x80240034", "0x8024402F" ],
+    "title": "0x80240034 / 0x8024402F — Windows Update Download / Connection Failure",
+    "severity": "Caution",
+    "summary": "Windows Update failed to download metadata or update packages due to a service, DNS, proxy, or cache issue.",
+    "commonCauses": [
+      "Stuck wuauserv or BITS service",
+      "Hijacked or stale WinHTTP proxy / DNS settings",
+      "Corrupt SoftwareDistribution cache"
+    ],
+    "recommendedTool": "Fast Fixes / Post-Op",
+    "recommendation": "Run Windows Update / BITS reset and Winsock/DNS reset in Fast Fixes, and verify WinHTTP proxy in Post-Op."
+  },
+  {
+    "id": "win-c0000005",
+    "category": "Windows / DISM Error",
+    "codes": [ "0xC0000005" ],
+    "title": "0xC0000005 — STATUS_ACCESS_VIOLATION",
+    "severity": "Caution",
+    "summary": "An application or service attempted to read or write memory it does not own.",
+    "commonCauses": [
+      "Corrupt application binaries or incompatible shell extension/plugin",
+      "Faulty RAM or unstable overclock",
+      "Corrupt Visual C++ / .NET runtime or system DLL"
+    ],
+    "recommendedTool": "OS Repair / CHU Pre-Boot / System Health",
+    "recommendation": "Run SFC/DISM in OS Repair, check System Health for the crashing module, and run CHU Pre-Boot memory test if multiple apps crash."
+  },
+  {
+    "id": "evt-41",
+    "category": "Event Viewer ID",
+    "codes": [ "EVENT:41" ],
+    "title": "Event ID 41 — Kernel-Power (Unexpected Shutdown / Reboot)",
+    "severity": "Suspicious",
+    "summary": "The system rebooted without cleanly shutting down first. Could be caused by a crash/BSOD, power loss, PSU fault, or thermal trip.",
+    "commonCauses": [
+      "Sudden power loss, failing PSU, or loose power cable",
+      "Unlogged BSOD/WHEA hardware crash or thermal shutdown",
+      "User forced hard power-off after a system freeze"
+    ],
+    "recommendedTool": "System Health / CHU Pre-Boot / S.M.A.R.T. Analyzer",
+    "recommendation": "Check BugcheckCode in the Event 41 XML details (0 = power/thermal/freeze; non-zero = BSOD). Inspect System Health and test PSU/thermals/RAM."
+  },
+  {
+    "id": "evt-7",
+    "category": "Event Viewer ID",
+    "codes": [ "EVENT:7", "EVENT:11", "EVENT:51" ],
+    "title": "Event ID 7 / 11 / 51 — Disk / Controller Bad Block or Paging Error",
+    "severity": "Suspicious",
+    "summary": "Windows storage stack reported a bad block (ID 7), controller error (ID 11), or paging error (ID 51) on a disk device.",
+    "commonCauses": [
+      "Failing SSD/HDD developing bad sectors or NAND wear",
+      "Faulty SATA/NVMe cable, port, or USB bridge",
+      "Drive controller timeout under load"
+    ],
+    "recommendedTool": "S.M.A.R.T. Analyzer / Backup & Imaging",
+    "recommendation": "Treat as urgent hardware warning: inspect S.M.A.R.T. Analyzer immediately and back up data via Backup & Imaging before running repairs."
+  },
+  {
+    "id": "evt-55",
+    "category": "Event Viewer ID",
+    "codes": [ "EVENT:55" ],
+    "title": "Event ID 55 — NTFS File System Corruption",
+    "severity": "Suspicious",
+    "summary": "The NTFS driver detected structural corruption on the volume.",
+    "commonCauses": [
+      "Unclean shutdown or power loss during disk writes",
+      "Failing storage drive or bad RAM"
+    ],
+    "recommendedTool": "S.M.A.R.T. Analyzer / Storage Recovery",
+    "recommendation": "Check S.M.A.R.T. Analyzer first; if drive health is good, schedule chkdsk /f or use Storage Recovery."
+  },
+  {
+    "id": "evt-1001",
+    "category": "Event Viewer ID",
+    "codes": [ "EVENT:1001" ],
+    "title": "Event ID 1001 — BugCheck / Windows Error Reporting",
+    "severity": "Caution",
+    "summary": "Records a completed BSOD bugcheck dump path and parameters, or an application crash report.",
+    "commonCauses": [
+      "Recent BSOD crash (includes stop code and minidump path)",
+      "Recurring application or service crash"
+    ],
+    "recommendedTool": "System Health",
+    "recommendation": "Read the bugcheck hex code from the Event 1001 message and paste it here (or inspect the minidump in System Health) to decode the root cause."
+  },
+  {
+    "id": "evt-6008",
+    "category": "Event Viewer ID",
+    "codes": [ "EVENT:6008" ],
+    "title": "Event ID 6008 — Unexpected Previous Shutdown",
+    "severity": "Caution",
+    "summary": "Logged at boot when the previous Windows session ended unexpectedly without a clean shutdown.",
+    "commonCauses": [
+      "Power outage, hard reset, or BSOD",
+      "Thermal shutdown or battery failure on a laptop"
+    ],
+    "recommendedTool": "System Health",
+    "recommendation": "Correlate timestamp with Event ID 41 and Event ID 1001 in System Health to see whether a BSOD or sudden power cut occurred."
+  },
+  {
+    "id": "evt-7031",
+    "category": "Event Viewer ID",
+    "codes": [ "EVENT:7031", "EVENT:7034" ],
+    "title": "Event ID 7031 / 7034 — Service Terminated Unexpectedly",
+    "severity": "Caution",
+    "summary": "A Windows service crashed or exited unexpectedly (7031 indicates automatic recovery action; 7034 indicates no recovery configured).",
+    "commonCauses": [
+      "Corrupt third-party service binary or missing dependency",
+      "Malware/adware service crashing or conflicting AV service",
+      "Corrupt Windows system service files"
+    ],
+    "recommendedTool": "Startup Manager / System Health / OS Repair",
+    "recommendation": "Identify the named service from the event text, inspect it in Startup Manager (Services tab), and disable if third-party bloat or run OS Repair if a Windows service."
+  },
+  {
+    "id": "robo-1",
+    "category": "Tool Exit Code",
+    "codes": [ "ROBOCOPY:1", "ROBOCOPY:2", "ROBOCOPY:3" ],
+    "title": "Robocopy Exit Code 1–3 — Success (Files Copied / Extra Files)",
+    "severity": "None",
+    "summary": "Robocopy uses bitmask exit codes: codes 0–3 indicate success (1 = files copied, 2 = extra files/dirs detected, 3 = both). Not an error.",
+    "commonCauses": [
+      "Normal Robocopy completion with new or updated files copied"
+    ],
+    "recommendedTool": "Backup & Imaging",
+    "recommendation": "No action needed — Robocopy codes 0–7 are non-failure informational statuses."
+  },
+  {
+    "id": "robo-8",
+    "category": "Tool Exit Code",
+    "codes": [ "ROBOCOPY:8" ],
+    "title": "Robocopy Exit Code 8 — Some Files/Directories Could Not Be Copied",
+    "severity": "Caution",
+    "summary": "At least one file or directory failed to copy after exhausting retries (commonly locked files, permission denied, or path/drive errors).",
+    "commonCauses": [
+      "In-use/locked user files (e.g., open PST/browser profile) or NTUSER.DAT",
+      "Access denied / NTFS permission restriction",
+      "Source drive I/O error on a specific file"
+    ],
+    "recommendedTool": "Backup & Imaging / S.M.A.R.T. Analyzer",
+    "recommendation": "Review the Robocopy log to see which files failed; close open apps or run from WinPE for locked OS/profile files, and check S.M.A.R.T. if I/O errors appear."
+  },
+  {
+    "id": "robo-16",
+    "category": "Tool Exit Code",
+    "codes": [ "ROBOCOPY:16" ],
+    "title": "Robocopy Exit Code 16 — Serious Error (No Files Copied)",
+    "severity": "Suspicious",
+    "summary": "Robocopy encountered a fatal error and did not copy any files (invalid source/destination path, insufficient permissions, or disconnected drive).",
+    "commonCauses": [
+      "Source or destination drive letter missing or disconnected",
+      "Invalid syntax or insufficient permissions on destination",
+      "Destination disk full or read-only"
+    ],
+    "recommendedTool": "Backup & Imaging / Storage Recovery",
+    "recommendation": "Verify both source and destination drives are mounted, writable, and have sufficient free space before retrying."
+  }
+]

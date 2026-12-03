@@ -1,8 +1,15 @@
 <UserControl x:Class="ToolkitGUI.Views.DashboardView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:ToolkitGUI.Controls"
              Background="{DynamicResource BackgroundDarkBrush}">
     <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+
+    <Grid Grid.Column="0">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
@@ -10,11 +17,17 @@
 
         <Border Grid.Row="0" Background="{DynamicResource BackgroundMidBrush}"
                 BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="24,16">
-            <StackPanel>
-                <TextBlock Text="Dashboard" FontSize="22" FontWeight="Bold"/>
-                <TextBlock Text="Start with a symptom, run health checks, then use targeted repair tools. Work orders attach workflow runs automatically."
-                           FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,0"/>
-            </StackPanel>
+            <Grid>
+                <StackPanel>
+                    <TextBlock Text="Dashboard" FontSize="22" FontWeight="Bold"/>
+                    <TextBlock Text="Start with a symptom, run health checks, then use targeted repair tools. Work orders attach workflow runs automatically."
+                               FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,0"/>
+                </StackPanel>
+                <Button x:Name="AskAssistantButton" Content="💬  Ask Assistant"
+                        Style="{StaticResource ActionButtonStyle}"
+                        HorizontalAlignment="Right" VerticalAlignment="Center"
+                        Click="AskAssistant_Click" Padding="14,8"/>
+            </Grid>
         </Border>
 
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="20">
@@ -173,5 +186,10 @@
                 </Border>
             </StackPanel>
         </ScrollViewer>
+    </Grid>
+    <controls:AssistantDrawerControl x:Name="AssistantDrawer"
+                                     Grid.Column="1"
+                                     Width="380"
+                                     Visibility="Collapsed"/>
     </Grid>
 </UserControl>

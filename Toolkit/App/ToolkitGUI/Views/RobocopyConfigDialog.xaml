@@ -137,6 +137,17 @@
                     <StackPanel>
                         <TextBlock Text="Options" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,10"/>
 
+                        <CheckBox x:Name="StandardCopyCheckBox"
+                                  IsChecked="True"
+                                  Margin="0,0,0,10"
+                                  VerticalAlignment="Center"
+                                  Checked="StandardCopyCheckBox_Checked">
+                            <TextBlock>
+                                <Run FontWeight="SemiBold" Text="Standard Copy"/>
+                                <Run Foreground="{DynamicResource TextSecondaryBrush}" Text=" — Copy/update files without deleting extra files in destination (default)"/>
+                            </TextBlock>
+                        </CheckBox>
+
                         <CheckBox x:Name="DryRunCheckBox" Margin="0,0,0,10" VerticalAlignment="Center">
                             <TextBlock>
                                 <Run FontWeight="SemiBold" Text="Dry Run"/>
@@ -144,7 +155,9 @@
                             </TextBlock>
                         </CheckBox>
 
-                        <CheckBox x:Name="MirrorCheckBox" VerticalAlignment="Center">
+                        <CheckBox x:Name="MirrorCheckBox"
+                                  VerticalAlignment="Center"
+                                  Checked="MirrorCheckBox_Checked">
                             <TextBlock>
                                 <Run FontWeight="SemiBold" Text="Mirror Mode"/>
                                 <Run Foreground="{DynamicResource TextSecondaryBrush}" Text=" — Remove files in destination that no longer exist in source"/>

@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using System.Text.RegularExpressions;
 using ToolkitGUI.Models;
 using ToolkitGUI.Models.Assistant;
 
@@ -19,18 +21,39 @@ namespace ToolkitGUI.Services.Assistant
             "worried", "worry", "bad", "failing", "serious"
         };
 
+        private static readonly Regex FollowUpPronounRegex = new(
+            @"\b(it|this|that|them|these|those|why)\b",
+            RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
         private readonly KnowledgeBaseService _kb;
         private readonly StartupEntryAdvisor _startupAdvisor;
         private readonly ToolItemAdvisor _toolAdvisor;
+        private readonly ErrorCodeAdvisor _errorCodeAdvisor;
+        private readonly SymptomRunbookAdvisor _runbookAdvisor;
+
+        private List<AssistantContextItem> _lastEvaluatedItems = new();
+        private string? _lastNamedSubject;
+        private string? _lastToolId;
 
         public AssistantEngine(
             KnowledgeBaseService? kb = null,
             StartupEntryAdvisor? startupAdvisor = null,
-            ToolItemAdvisor? toolAdvisor = null)
+            ToolItemAdvisor? toolAdvisor = null,
+            ErrorCodeAdvisor? errorCodeAdvisor = null,
+            SymptomRunbookAdvisor? runbookAdvisor = null)
         {
             _kb = kb ?? new KnowledgeBaseService();
             _startupAdvisor = startupAdvisor ?? new StartupEntryAdvisor();
             _toolAdvisor = toolAdvisor ?? new ToolItemAdvisor();
+            _errorCodeAdvisor = errorCodeAdvisor ?? new ErrorCodeAdvisor();
+            _runbookAdvisor = runbookAdvisor ?? new SymptomRunbookAdvisor();
+        }
+
+        public void ResetSession()
+        {
+            _lastEvaluatedItems.Clear();
+            _lastNamedSubject = null;
+            _lastToolId = null;
         }
 
         public AssistantMessage Ask(string userQuery, IAssistantContextProvider? provider)
@@ -44,6 +67,12 @@ namespace ToolkitGUI.Services.Assistant
                     Text = "Type a question about CDE or check one or more result rows to analyze them.",
                     SuggestedPrompts = provider?.QuickPrompts.ToList() ?? new List<string>()
                 };
+            }
+
+            if (provider != null && _lastToolId != null
+                && !string.Equals(_lastToolId, provider.ToolId, StringComparison.OrdinalIgnoreCase))
+            {
+                ResetSession();
             }
 
             var checkedItems = provider?.GetCheckedItems() ?? Array.Empty<AssistantContextItem>();
@@ -60,6 +89,10 @@ namespace ToolkitGUI.Services.Assistant
 
                 if (cards.Count > 0)
                 {
+                    _lastEvaluatedItems = checkedItems.ToList();
+                    _lastNamedSubject = null;
+                    _lastToolId = provider?.ToolId;
+
                     return new AssistantMessage
                     {
                         IsUser = false,
@@ -67,6 +100,20 @@ namespace ToolkitGUI.Services.Assistant
                         Cards = cards
                     };
                 }
+            }
+
+            // 1b. Decode BSOD stop codes, Windows/DISM hex errors, Event IDs, and tool exit codes
+            var errorCards = _errorCodeAdvisor.EvaluateQuery(query);
+            if (errorCards.Count > 0)
+            {
+                return new AssistantMessage
+                {
+                    IsUser = false,
+                    Text = errorCards.Count == 1
+                        ? "Decoded error/event code:"
+                        : $"Decoded {errorCards.Count} error/event codes:",
+                    Cards = errorCards.ToList()
+                };
             }
 
             // 2. If user typed or pasted a specific entry name (e.g. "Is OneDrive safe to disable?"),
@@ -85,6 +132,10 @@ namespace ToolkitGUI.Services.Assistant
 
                     if (cards.Count > 0)
                     {
+                        _lastEvaluatedItems = matchedLive.Take(3).ToList();
+                        _lastNamedSubject = null;
+                        _lastToolId = provider.ToolId;
+
                         return new AssistantMessage
                         {
                             IsUser = false,
@@ -98,12 +149,67 @@ namespace ToolkitGUI.Services.Assistant
             var byNameCard = _startupAdvisor.EvaluateByName(query);
             if (byNameCard != null && IsItemAnalysisIntent(query))
             {
+                _lastEvaluatedItems.Clear();
+                _lastNamedSubject = query.Trim();
+                _lastToolId = provider?.ToolId;
+
                 return new AssistantMessage
                 {
                     IsUser = false,
                     Text = "Matched known startup/service entry:",
                     Cards = new List<AssistantResponseCard> { byNameCard }
                 };
+            }
+
+            // 2c. Session follow-up memory (e.g. "Will it break anything?" / "How do I undo that?")
+            if (checkedItems.Count == 0 && IsFollowUpQuery(query))
+            {
+                bool undoIntent = IsUndoQuestion(query);
+
+                if (_lastEvaluatedItems.Count > 0)
+                {
+                    var followUpCards = _lastEvaluatedItems
+                        .Select(item => EvaluateContextItem(item, query))
+                        .Where(c => c != null)
+                        .Cast<AssistantResponseCard>()
+                        .ToList();
+
+                    if (followUpCards.Count > 0)
+                    {
+                        if (undoIntent)
+                        {
+                            foreach (var card in followUpCards)
+                                AppendUndoGuidance(card);
+                        }
+
+                        var subjectLabel = _lastEvaluatedItems.Count == 1
+                            ? _lastEvaluatedItems[0].Title
+                            : $"{_lastEvaluatedItems.Count} previous items";
+
+                        return new AssistantMessage
+                        {
+                            IsUser = false,
+                            Text = $"Following up on {subjectLabel}:",
+                            Cards = followUpCards
+                        };
+                    }
+                }
+                else if (!string.IsNullOrWhiteSpace(_lastNamedSubject))
+                {
+                    var followUpCard = _startupAdvisor.EvaluateByName(_lastNamedSubject, query);
+                    if (followUpCard != null)
+                    {
+                        if (undoIntent)
+                            AppendUndoGuidance(followUpCard);
+
+                        return new AssistantMessage
+                        {
+                            IsUser = false,
+                            Text = $"Following up on {_lastNamedSubject}:",
+                            Cards = new List<AssistantResponseCard> { followUpCard }
+                        };
+                    }
+                }
             }
 
             // 3. Whole-list scan when nothing is checked (e.g. "is there anything safe to stop?")
@@ -127,26 +233,20 @@ namespace ToolkitGUI.Services.Assistant
                         || query.Contains("error", StringComparison.OrdinalIgnoreCase));
 
                     var seenTitles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                    var matchingCards = new List<AssistantResponseCard>();
+                    var matchingCandidates = new List<(AssistantResponseCard Card, int Priority)>();
+                    int suspiciousCount = 0;
+                    int cautionCount = 0;
+                    int bloatCount = 0;
+                    int safeCount = 0;
 
                     foreach (var item in allItems)
                     {
                         if (item.Title.StartsWith("ToolkitGUI", StringComparison.OrdinalIgnoreCase))
                             continue;
 
-                        if (lookingForBloat && !_toolAdvisor.IsBloatwareProgram(item))
-                            continue;
-
+                        bool isBloat = _toolAdvisor.IsBloatwareProgram(item);
                         var card = EvaluateContextItem(item, query);
                         if (card == null)
-                            continue;
-
-                        bool matches = lookingForBloat
-                            || (lookingForRisk
-                                ? (card.Verdict == AssistantVerdict.Suspicious || card.Verdict == AssistantVerdict.Caution)
-                                : card.Verdict == AssistantVerdict.SafeToDisable);
-
-                        if (!matches)
                             continue;
 
                         var dedupKey = item.Metadata.TryGetValue("Name", out var metaName) && !string.IsNullOrWhiteSpace(metaName)
@@ -155,34 +255,71 @@ namespace ToolkitGUI.Services.Assistant
                         if (!seenTitles.Add(dedupKey))
                             continue;
 
-                        matchingCards.Add(card);
-                        if (matchingCards.Count >= 6)
-                            break;
+                        if (card.Verdict == AssistantVerdict.Suspicious) suspiciousCount++;
+                        else if (card.Verdict == AssistantVerdict.Caution) cautionCount++;
+                        else if (card.Verdict == AssistantVerdict.SafeToDisable) safeCount++;
+
+                        if (isBloat) bloatCount++;
+
+                        bool matches = lookingForBloat
+                            ? isBloat
+                            : (lookingForRisk
+                                ? (card.Verdict == AssistantVerdict.Suspicious || card.Verdict == AssistantVerdict.Caution)
+                                : card.Verdict == AssistantVerdict.SafeToDisable);
+
+                        if (!matches)
+                            continue;
+
+                        int priority = ComputeTriagePriority(item, card, isBloat);
+                        matchingCandidates.Add((card, priority));
                     }
 
-                    if (matchingCards.Count > 0)
+                    var breakdown = BuildTriageBreakdown(suspiciousCount, cautionCount, bloatCount, safeCount);
+
+                    if (matchingCandidates.Count > 0)
                     {
+                        var topCards = matchingCandidates
+                            .OrderByDescending(c => c.Priority)
+                            .Take(6)
+                            .Select(c => c.Card)
+                            .ToList();
+
                         var label = lookingForBloat
                             ? "known bloatware/PUP"
                             : (lookingForRisk ? "flagged/caution" : "safe-to-stop/disable");
+                        var summarySuffix = string.IsNullOrEmpty(breakdown) ? string.Empty : $" ({breakdown})";
+
                         return new AssistantMessage
                         {
                             IsUser = false,
-                            Text = $"Scanned {allItems.Count} items in {provider.ToolDisplayName} — top {matchingCards.Count} {label} candidates (check specific rows for targeted analysis):",
-                            Cards = matchingCards
+                            Text = $"Scanned {allItems.Count} items in {provider.ToolDisplayName}{summarySuffix} — showing top {topCards.Count} {label} candidates (check specific rows for targeted analysis):",
+                            Cards = topCards
                         };
                     }
 
+                    var emptySuffix = string.IsNullOrEmpty(breakdown) ? string.Empty : $" ({breakdown})";
                     return new AssistantMessage
                     {
                         IsUser = false,
                         Text = lookingForBloat
-                            ? $"Scanned {allItems.Count} items in {provider.ToolDisplayName} — no known bloatware or PUPs were detected."
+                            ? $"Scanned {allItems.Count} items in {provider.ToolDisplayName}{emptySuffix} — no known bloatware or PUPs were detected."
                             : (lookingForRisk
-                                ? $"Scanned {allItems.Count} items in {provider.ToolDisplayName} — no suspicious or warning items were flagged."
-                                : $"Scanned {allItems.Count} items in {provider.ToolDisplayName} — no obvious safe-to-stop/disable candidates stood out. Check specific rows to analyze them individually.")
+                                ? $"Scanned {allItems.Count} items in {provider.ToolDisplayName}{emptySuffix} — no suspicious or warning items were flagged."
+                                : $"Scanned {allItems.Count} items in {provider.ToolDisplayName}{emptySuffix} — no obvious safe-to-stop/disable candidates stood out. Check specific rows to analyze them individually.")
                     };
                 }
+            }
+
+            // 3b. Symptom-to-Workflow runbooks (e.g. "PC boots to black screen", "Drive showing RAW")
+            var runbookCard = _runbookAdvisor.EvaluateQuery(query);
+            if (runbookCard != null)
+            {
+                return new AssistantMessage
+                {
+                    IsUser = false,
+                    Text = "Recommended CDE troubleshooting workflow:",
+                    Cards = new List<AssistantResponseCard> { runbookCard }
+                };
             }
 
             // 4. Search the offline CDE User Guide Knowledge Base
@@ -308,6 +445,148 @@ namespace ToolkitGUI.Services.Assistant
                 || query.Contains("issue", StringComparison.OrdinalIgnoreCase)
                 || query.Contains("problem", StringComparison.OrdinalIgnoreCase)
                 || query.Contains("error", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static int ComputeTriagePriority(AssistantContextItem item, AssistantResponseCard card, bool isBloat)
+        {
+            int score = card.Verdict switch
+            {
+                AssistantVerdict.Suspicious => 500,
+                AssistantVerdict.Caution => 300,
+                AssistantVerdict.SafeToDisable => 100,
+                _ => 0
+            };
+
+            if (isBloat)
+                score += 120;
+
+            if (item.Metadata.TryGetValue("RiskBand", out var riskBand))
+            {
+                if (riskBand.Equals("Warning", StringComparison.OrdinalIgnoreCase))
+                    score += 80;
+                else if (riskBand.Equals("Caution", StringComparison.OrdinalIgnoreCase))
+                    score += 40;
+            }
+
+            if (item.Metadata.TryGetValue("Signed", out var signed)
+                && (signed.Equals("No", StringComparison.OrdinalIgnoreCase)
+                    || signed.Equals("Unsigned", StringComparison.OrdinalIgnoreCase)))
+            {
+                score += 60;
+            }
+
+            var path = item.Metadata.TryGetValue("Path", out var metaPath) && !string.IsNullOrWhiteSpace(metaPath)
+                ? metaPath
+                : item.Subtitle;
+            if (!string.IsNullOrWhiteSpace(path))
+            {
+                var pathLower = path.ToLowerInvariant();
+                if (pathLower.Contains(@"\appdata\")
+                    || pathLower.Contains(@"\temp\")
+                    || pathLower.Contains(@"\programdata\")
+                    || pathLower.Contains(@"\users\public\"))
+                {
+                    score += 50;
+                }
+            }
+
+            if (item.Metadata.TryGetValue("Cpu", out var cpuText) && TryParsePercentage(cpuText, out var cpu) && cpu >= 10.0)
+                score += 40;
+
+            if (item.Metadata.TryGetValue("Memory", out var memText) && TryParseMemoryMb(memText, out var memMb) && memMb >= 500.0)
+                score += 30;
+
+            if (item.Metadata.TryGetValue("InStartup", out var inStartup)
+                && (inStartup.Equals("Yes", StringComparison.OrdinalIgnoreCase)
+                    || inStartup.Equals("True", StringComparison.OrdinalIgnoreCase)))
+            {
+                score += 20;
+            }
+
+            return score;
+        }
+
+        private static string BuildTriageBreakdown(int suspiciousCount, int cautionCount, int bloatCount, int safeCount)
+        {
+            var parts = new List<string>(4);
+            if (suspiciousCount > 0) parts.Add($"{suspiciousCount} suspicious");
+            if (cautionCount > 0) parts.Add($"{cautionCount} caution");
+            if (bloatCount > 0) parts.Add($"{bloatCount} bloatware");
+            if (safeCount > 0) parts.Add($"{safeCount} safe-to-disable");
+            return string.Join(", ", parts);
+        }
+
+        private static bool TryParsePercentage(string? text, out double value)
+        {
+            value = 0;
+            if (string.IsNullOrWhiteSpace(text))
+                return false;
+
+            var cleaned = text.Replace("%", string.Empty, StringComparison.Ordinal).Trim();
+            return double.TryParse(cleaned, NumberStyles.Float, CultureInfo.InvariantCulture, out value);
+        }
+
+        private static bool TryParseMemoryMb(string? text, out double megabytes)
+        {
+            megabytes = 0;
+            if (string.IsNullOrWhiteSpace(text))
+                return false;
+
+            var trimmed = text.Trim();
+            double multiplier = 1.0;
+            if (trimmed.EndsWith("GB", StringComparison.OrdinalIgnoreCase))
+            {
+                multiplier = 1024.0;
+                trimmed = trimmed.Substring(0, trimmed.Length - 2).Trim();
+            }
+            else if (trimmed.EndsWith("MB", StringComparison.OrdinalIgnoreCase))
+            {
+                trimmed = trimmed.Substring(0, trimmed.Length - 2).Trim();
+            }
+
+            if (!double.TryParse(trimmed, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed))
+                return false;
+
+            megabytes = parsed * multiplier;
+            return true;
+        }
+
+        private static bool IsFollowUpQuery(string query)
+        {
+            return FollowUpPronounRegex.IsMatch(query)
+                || query.Contains("what happens", StringComparison.OrdinalIgnoreCase)
+                || query.Contains("stop working", StringComparison.OrdinalIgnoreCase)
+                || query.Contains("still work", StringComparison.OrdinalIgnoreCase)
+                || query.Contains("will break", StringComparison.OrdinalIgnoreCase)
+                || query.Contains("undo", StringComparison.OrdinalIgnoreCase)
+                || query.Contains("re-enable", StringComparison.OrdinalIgnoreCase)
+                || query.Contains("reenable", StringComparison.OrdinalIgnoreCase)
+                || query.Contains("revert", StringComparison.OrdinalIgnoreCase)
+                || query.Contains("keep it off", StringComparison.OrdinalIgnoreCase)
+                || query.Contains("more detail", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool IsUndoQuestion(string query)
+        {
+            return query.Contains("undo", StringComparison.OrdinalIgnoreCase)
+                || query.Contains("re-enable", StringComparison.OrdinalIgnoreCase)
+                || query.Contains("reenable", StringComparison.OrdinalIgnoreCase)
+                || query.Contains("restore", StringComparison.OrdinalIgnoreCase)
+                || query.Contains("revert", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static void AppendUndoGuidance(AssistantResponseCard card)
+        {
+            const string undoNote = "To undo later: re-enable the entry in Startup Manager (or restore its backup/service startup type).";
+            if (string.IsNullOrWhiteSpace(card.Recommendation))
+            {
+                card.Recommendation = undoNote;
+            }
+            else if (!card.Recommendation.Contains("undo", StringComparison.OrdinalIgnoreCase)
+                     && !card.Recommendation.Contains("re-enable", StringComparison.OrdinalIgnoreCase))
+            {
+                card.Recommendation = $"{card.Recommendation.TrimEnd()} {undoNote}";
+            }
         }
     }
 }

@@ -14,6 +14,15 @@ namespace ToolkitGUI.Services.Assistant
         public string Heading { get; set; } = string.Empty;
         public string Body { get; set; } = string.Empty;
         public HashSet<string> Keywords { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+        [JsonIgnore]
+        public Dictionary<string, int> TermFreqs { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+        [JsonIgnore]
+        public HashSet<string> HeadingTerms { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+        [JsonIgnore]
+        public int DocLength { get; set; }
     }
 
     /// <summary>
@@ -64,13 +73,27 @@ namespace ToolkitGUI.Services.Assistant
             ["FileManager"] = new[] { "recycle", "guid", "system volume information", "windows.old", "split" }
         };
 
+        private static readonly HashSet<string> StopWords = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "a", "an", "the", "is", "are", "was", "were", "be", "to", "of", "in", "on", "at",
+            "for", "with", "by", "from", "as", "it", "its", "this", "that", "my", "your",
+            "do", "does", "did", "can", "could", "will", "would", "should", "what", "when",
+            "where", "why", "how", "which", "who", "if", "or", "and", "but", "not", "no",
+            "so", "than", "then", "into", "about", "up", "out", "just", "also", "very",
+            "too", "there", "here", "all", "any", "some", "i", "you", "we", "they", "me",
+            "us", "them"
+        };
+
         private static readonly Regex TokenSplitRegex = new(@"[^a-zA-Z0-9]+", RegexOptions.Compiled);
+        private static readonly Regex SentenceSplitRegex = new(@"(?<=[\.\!\?])\s+", RegexOptions.Compiled);
         private static readonly Regex MarkdownNoiseRegex = new(@"[`*_>#\[\]]", RegexOptions.Compiled);
         private static readonly Regex TableDividerRegex = new(@"^\|?[\s:\-]+\|[\s:\-\|]*$", RegexOptions.Compiled);
         private static readonly Regex MultiSpaceRegex = new(@"\s{2,}", RegexOptions.Compiled);
 
         private readonly string? _customDocsDir;
         private List<KnowledgeArticle>? _articles;
+        private Dictionary<string, double> _idf = new(StringComparer.OrdinalIgnoreCase);
+        private double _avgDocLength = 1.0;
         private readonly object _lock = new();
 
         public KnowledgeBaseService(string? customDocsDirectory = null)
@@ -87,24 +110,28 @@ namespace ToolkitGUI.Services.Assistant
             if (_articles == null || _articles.Count == 0)
                 return Array.Empty<AssistantResponseCard>();
 
-            var queryTokens = ExpandTokens(query);
-            if (queryTokens.Count == 0)
+            var weightedTerms = BuildWeightedQueryTerms(query);
+            if (weightedTerms.Count == 0)
                 return Array.Empty<AssistantResponseCard>();
+
+            var highlightTerms = new HashSet<string>(
+                weightedTerms.Select(t => t.Term),
+                StringComparer.OrdinalIgnoreCase);
 
             ToolBoostTerms.TryGetValue(activeToolId ?? string.Empty, out var boostTerms);
 
-            var scored = new List<(KnowledgeArticle Article, int Score)>();
+            var scored = new List<(KnowledgeArticle Article, double Score)>();
             foreach (var article in _articles)
             {
-                int score = ScoreArticle(article, query, queryTokens, boostTerms);
-                if (score > 0)
+                double score = ScoreArticle(article, query, weightedTerms, boostTerms);
+                if (score > 0.0)
                     scored.Add((article, score));
             }
 
             return scored
                 .OrderByDescending(s => s.Score)
                 .Take(maxResults)
-                .Select(s => ToCard(s.Article))
+                .Select(s => ToCard(s.Article, highlightTerms))
                 .ToList();
         }
 
@@ -196,6 +223,7 @@ namespace ToolkitGUI.Services.Assistant
                     }
                 }
 
+                BuildIndex(loaded);
                 _articles = loaded;
             }
         }
@@ -285,19 +313,110 @@ namespace ToolkitGUI.Services.Assistant
             return clean.Replace('_', ' ');
         }
 
-        private static HashSet<string> ExpandTokens(string query)
+        private void BuildIndex(List<KnowledgeArticle> articles)
         {
-            var tokens = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var token in Tokenize(query))
+            var docFreq = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            long totalLength = 0;
+
+            foreach (var article in articles)
             {
-                tokens.Add(token);
-                if (Synonyms.TryGetValue(token, out var syns))
+                article.TermFreqs.Clear();
+                article.HeadingTerms.Clear();
+
+                var headingTokens = Tokenize(article.Heading + " " + article.Chapter)
+                    .Where(t => !StopWords.Contains(t))
+                    .ToList();
+                foreach (var tok in headingTokens)
                 {
-                    foreach (var s in syns)
-                        tokens.Add(s);
+                    article.HeadingTerms.Add(tok);
+                    article.HeadingTerms.Add(Stem(tok));
+                }
+
+                var allTokens = Tokenize(article.Heading + " " + article.Chapter + " " + article.Body)
+                    .Where(t => !StopWords.Contains(t))
+                    .ToList();
+
+                int docLen = 0;
+                var seenInDoc = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+                foreach (var tok in allTokens)
+                {
+                    docLen++;
+                    article.Keywords.Add(tok);
+                    article.TermFreqs[tok] = article.TermFreqs.TryGetValue(tok, out var c) ? c + 1 : 1;
+                    seenInDoc.Add(tok);
+
+                    var stem = Stem(tok);
+                    if (!stem.Equals(tok, StringComparison.OrdinalIgnoreCase))
+                    {
+                        article.Keywords.Add(stem);
+                        article.TermFreqs[stem] = article.TermFreqs.TryGetValue(stem, out var sc) ? sc + 1 : 1;
+                        seenInDoc.Add(stem);
+                    }
+                }
+
+                article.DocLength = Math.Max(1, docLen);
+                totalLength += article.DocLength;
+
+                foreach (var term in seenInDoc)
+                    docFreq[term] = docFreq.TryGetValue(term, out var df) ? df + 1 : 1;
+            }
+
+            _avgDocLength = articles.Count > 0 ? Math.Max(1.0, (double)totalLength / articles.Count) : 1.0;
+
+            var idf = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+            int n = articles.Count;
+            foreach (var kv in docFreq)
+            {
+                idf[kv.Key] = Math.Log(1.0 + (n - kv.Value + 0.5) / (kv.Value + 0.5));
+            }
+            _idf = idf;
+        }
+
+        private static List<(string Term, double Weight, bool IsOriginal)> BuildWeightedQueryTerms(string query)
+        {
+            var rawTokens = Tokenize(query).ToList();
+            var filtered = rawTokens.Where(t => !StopWords.Contains(t)).ToList();
+            if (filtered.Count == 0)
+                filtered = rawTokens;
+
+            var bestByTerm = new Dictionary<string, (double Weight, bool IsOriginal)>(StringComparer.OrdinalIgnoreCase);
+
+            void AddTerm(string term, double weight, bool isOriginal)
+            {
+                if (string.IsNullOrWhiteSpace(term))
+                    return;
+
+                if (bestByTerm.TryGetValue(term, out var existing))
+                {
+                    bestByTerm[term] = (Math.Max(existing.Weight, weight), existing.IsOriginal || isOriginal);
+                }
+                else
+                {
+                    bestByTerm[term] = (weight, isOriginal);
                 }
             }
-            return tokens;
+
+            foreach (var tok in filtered)
+            {
+                AddTerm(tok, 1.0, true);
+                var stem = Stem(tok);
+                if (!stem.Equals(tok, StringComparison.OrdinalIgnoreCase))
+                    AddTerm(stem, 0.9, true);
+
+                if (Synonyms.TryGetValue(tok, out var syns))
+                {
+                    foreach (var syn in syns)
+                    {
+                        AddTerm(syn, 0.55, false);
+                        var synStem = Stem(syn);
+                        if (!synStem.Equals(syn, StringComparison.OrdinalIgnoreCase))
+                            AddTerm(synStem, 0.50, false);
+                    }
+                }
+            }
+
+            return bestByTerm.Select(kv => (kv.Key, kv.Value.Weight, kv.Value.IsOriginal)).ToList();
         }
 
         private static IEnumerable<string> Tokenize(string text)
@@ -307,33 +426,89 @@ namespace ToolkitGUI.Services.Assistant
                 .Select(t => t.ToLowerInvariant());
         }
 
-        private static int ScoreArticle(
-            KnowledgeArticle article,
-            string rawQuery,
-            HashSet<string> queryTokens,
-            string[]? boostTerms)
+        private static string Stem(string token)
         {
-            int score = 0;
+            if (string.IsNullOrEmpty(token) || token.Length <= 3)
+                return token;
 
-            if (article.Heading.Contains(rawQuery.Trim(), StringComparison.OrdinalIgnoreCase))
-                score += 20;
+            if (token.EndsWith("ies", StringComparison.OrdinalIgnoreCase) && token.Length > 4)
+                return token.Substring(0, token.Length - 3) + "y";
 
-            foreach (var token in queryTokens)
+            if (token.EndsWith("ing", StringComparison.OrdinalIgnoreCase) && token.Length > 5)
+                token = token.Substring(0, token.Length - 3);
+            else if (token.EndsWith("ed", StringComparison.OrdinalIgnoreCase) && token.Length > 4)
+                token = token.Substring(0, token.Length - 2);
+            else if (token.EndsWith("es", StringComparison.OrdinalIgnoreCase) && token.Length > 4)
+                token = token.Substring(0, token.Length - 2);
+            else if (token.EndsWith("s", StringComparison.OrdinalIgnoreCase)
+                && token.Length > 3
+                && !token.EndsWith("ss", StringComparison.OrdinalIgnoreCase)
+                && !token.EndsWith("us", StringComparison.OrdinalIgnoreCase)
+                && !token.EndsWith("is", StringComparison.OrdinalIgnoreCase))
             {
-                if (article.Heading.Contains(token, StringComparison.OrdinalIgnoreCase))
-                    score += 6;
-                else if (article.Keywords.Contains(token))
-                    score += 2;
+                token = token.Substring(0, token.Length - 1);
             }
 
-            if (score > 0 && boostTerms != null)
+            if (token.EndsWith("e", StringComparison.OrdinalIgnoreCase) && token.Length > 4)
+                token = token.Substring(0, token.Length - 1);
+
+            return token;
+        }
+
+        private double ScoreArticle(
+            KnowledgeArticle article,
+            string rawQuery,
+            List<(string Term, double Weight, bool IsOriginal)> weightedTerms,
+            string[]? boostTerms)
+        {
+            double score = 0.0;
+            var trimmedQuery = rawQuery.Trim();
+
+            if (article.Heading.Contains(trimmedQuery, StringComparison.OrdinalIgnoreCase))
+                score += 25.0;
+            else if (article.Body.Contains(trimmedQuery, StringComparison.OrdinalIgnoreCase))
+                score += 8.0;
+
+            foreach (var (term, weight, isOriginal) in weightedTerms)
+            {
+                if (article.TermFreqs.TryGetValue(term, out var tf))
+                {
+                    score += ScoreMatchedTerm(article, term, tf, weight);
+                }
+                else if (isOriginal && term.Length >= 5)
+                {
+                    int maxDist = term.Length >= 8 ? 2 : 1;
+                    string? bestFuzzy = null;
+                    int bestDist = int.MaxValue;
+
+                    foreach (var candidate in article.HeadingTerms.Concat(article.Keywords))
+                    {
+                        if (candidate.Length < 4 || char.ToLowerInvariant(candidate[0]) != char.ToLowerInvariant(term[0]))
+                            continue;
+                        if (Math.Abs(candidate.Length - term.Length) > maxDist)
+                            continue;
+
+                        int dist = LevenshteinDistance(term, candidate);
+                        if (dist <= maxDist && dist < bestDist)
+                        {
+                            bestDist = dist;
+                            bestFuzzy = candidate;
+                        }
+                    }
+
+                    if (bestFuzzy != null && article.TermFreqs.TryGetValue(bestFuzzy, out var fuzzyTf))
+                        score += 0.7 * ScoreMatchedTerm(article, bestFuzzy, fuzzyTf, weight);
+                }
+            }
+
+            if (score > 0.0 && boostTerms != null)
             {
                 foreach (var boost in boostTerms)
                 {
                     if (article.Heading.Contains(boost, StringComparison.OrdinalIgnoreCase)
                         || article.Keywords.Contains(boost))
                     {
-                        score += 2;
+                        score += 2.5;
                         break;
                     }
                 }
@@ -342,11 +517,48 @@ namespace ToolkitGUI.Services.Assistant
             return score;
         }
 
-        private static AssistantResponseCard ToCard(KnowledgeArticle article)
+        private double ScoreMatchedTerm(KnowledgeArticle article, string term, int tf, double weight)
         {
-            var snippet = article.Body.Length > 340
-                ? article.Body.Substring(0, 337).TrimEnd() + "..."
-                : article.Body;
+            double idf = _idf.TryGetValue(term, out var val) ? val : 1.0;
+            double bm25 = idf * ((tf * 2.2) / (tf + 1.2 * (0.25 + 0.75 * (article.DocLength / _avgDocLength))));
+            double termScore = bm25 * weight;
+
+            if (article.HeadingTerms.Contains(term))
+                termScore += 3.5 * idf * weight;
+
+            return termScore;
+        }
+
+        private static int LevenshteinDistance(string a, string b)
+        {
+            int n = a.Length;
+            int m = b.Length;
+            var prev = new int[m + 1];
+            var curr = new int[m + 1];
+
+            for (int j = 0; j <= m; j++)
+                prev[j] = j;
+
+            for (int i = 1; i <= n; i++)
+            {
+                curr[0] = i;
+                char ca = char.ToLowerInvariant(a[i - 1]);
+                for (int j = 1; j <= m; j++)
+                {
+                    int cost = ca == char.ToLowerInvariant(b[j - 1]) ? 0 : 1;
+                    curr[j] = Math.Min(
+                        Math.Min(curr[j - 1] + 1, prev[j] + 1),
+                        prev[j - 1] + cost);
+                }
+                (prev, curr) = (curr, prev);
+            }
+
+            return prev[m];
+        }
+
+        private static AssistantResponseCard ToCard(KnowledgeArticle article, HashSet<string> queryTerms)
+        {
+            var snippet = ExtractBestSnippet(article.Body, queryTerms);
 
             return new AssistantResponseCard
             {
@@ -355,6 +567,52 @@ namespace ToolkitGUI.Services.Assistant
                 Summary = snippet,
                 SourceReference = $"User Guide — {article.Chapter}"
             };
+        }
+
+        private static string ExtractBestSnippet(string body, HashSet<string> queryTerms)
+        {
+            if (body.Length <= 340)
+                return body;
+
+            var sentences = SentenceSplitRegex.Split(body)
+                .Where(s => !string.IsNullOrWhiteSpace(s))
+                .ToArray();
+
+            if (sentences.Length > 1 && queryTerms.Count > 0)
+            {
+                int bestIdx = -1;
+                int bestScore = 0;
+
+                for (int i = 0; i < sentences.Length; i++)
+                {
+                    int hits = 0;
+                    foreach (var tok in Tokenize(sentences[i]))
+                    {
+                        if (queryTerms.Contains(tok) || queryTerms.Contains(Stem(tok)))
+                            hits++;
+                    }
+
+                    if (hits > bestScore)
+                    {
+                        bestScore = hits;
+                        bestIdx = i;
+                    }
+                }
+
+                if (bestScore > 0 && bestIdx >= 0)
+                {
+                    var selected = sentences[bestIdx].Trim();
+                    if (bestIdx + 1 < sentences.Length && selected.Length + 1 + sentences[bestIdx + 1].Trim().Length <= 360)
+                        selected = selected + " " + sentences[bestIdx + 1].Trim();
+
+                    if (selected.Length > 360)
+                        selected = selected.Substring(0, 357).TrimEnd() + "...";
+
+                    return bestIdx > 0 ? "..." + selected : selected;
+                }
+            }
+
+            return body.Substring(0, 337).TrimEnd() + "...";
         }
     }
 }

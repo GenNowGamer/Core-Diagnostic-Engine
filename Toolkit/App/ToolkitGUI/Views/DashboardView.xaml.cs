@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -6,12 +7,30 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using ToolkitGUI.Models;
+using ToolkitGUI.Models.Assistant;
 using ToolkitGUI.Services;
 
 namespace ToolkitGUI.Views
 {
-    public partial class DashboardView : UserControl
+    public partial class DashboardView : UserControl, IAssistantContextProvider
     {
+        public string ToolId => "Dashboard";
+        public string ToolDisplayName => "Dashboard";
+        public IReadOnlyList<string> QuickPrompts { get; } = new[]
+        {
+            "PC boots to black screen",
+            "100% disk usage and freezing",
+            "How do work orders and reports work?",
+            "What is the difference between CHU Pre-Boot and Windows Diag & Repair?"
+        };
+
+#pragma warning disable CS0067
+        public event EventHandler? ContextChanged;
+#pragma warning restore CS0067
+
+        public IReadOnlyList<AssistantContextItem> GetCheckedItems() => Array.Empty<AssistantContextItem>();
+        public IReadOnlyList<AssistantContextItem> FindItemsByName(string query) => Array.Empty<AssistantContextItem>();
+
         private readonly List<SymptomFlowDefinition> _symptomFlows = new();
         private SymptomFlowDefinition? _selectedFlow;
         private readonly Dictionary<string, Button> _symptomButtons = new();
@@ -21,6 +40,7 @@ namespace ToolkitGUI.Views
         public DashboardView()
         {
             InitializeComponent();
+            AssistantDrawer.BindContext(this);
             LoadGuidance();
             RefreshWorkOrderUi();
             RefreshRecentWorkOrders();
@@ -31,6 +51,11 @@ namespace ToolkitGUI.Views
                 RefreshRecentWorkOrders();
                 RefreshCaseTimeline();
             });
+        }
+
+        private void AskAssistant_Click(object sender, RoutedEventArgs e)
+        {
+            AssistantDrawer.Toggle();
         }
 
         private void LoadGuidance()

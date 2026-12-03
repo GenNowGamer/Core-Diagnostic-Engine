@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using ToolkitGUI.Models;
 using ToolkitGUI.Models.Assistant;
 using ToolkitGUI.Services.Assistant;
@@ -1045,5 +1046,264 @@ public class AssistantEngineTests
         var card = advisor.EvaluateStartupEntry(entry);
         Assert.Equal(AssistantVerdict.SafeToDisable, card.Verdict);
         Assert.Contains("OneDrive", card.Summary, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void AssistantEngine_WholeListRiskScan_RanksSuspiciousAheadOfEarlierCautionItems()
+    {
+        var engine = new AssistantEngine();
+        var provider = new FakeContextProvider();
+
+        for (int i = 1; i <= 7; i++)
+        {
+            provider.LiveItems.Add(new AssistantContextItem
+            {
+                ToolId = "ProcessAnalyzer",
+                ItemType = "Process",
+                Title = $"ProtectedSvc{i}.exe (PID {1000 + i})",
+                Metadata = new Dictionary<string, string>
+                {
+                    ["Name"] = $"ProtectedSvc{i}.exe",
+                    ["RiskBand"] = "Caution"
+                }
+            });
+        }
+
+        provider.LiveItems.Add(new AssistantContextItem
+        {
+            ToolId = "ProcessAnalyzer",
+            ItemType = "Process",
+            Title = "bad_helper1.exe (PID 9001)",
+            Metadata = new Dictionary<string, string>
+            {
+                ["Name"] = "bad_helper1.exe",
+                ["Path"] = @"C:\Users\Tech\AppData\Local\Temp\bad_helper1.exe",
+                ["Signed"] = "No",
+                ["RiskBand"] = "Warning"
+            }
+        });
+
+        provider.LiveItems.Add(new AssistantContextItem
+        {
+            ToolId = "ProcessAnalyzer",
+            ItemType = "Process",
+            Title = "bad_helper2.exe (PID 9002)",
+            Metadata = new Dictionary<string, string>
+            {
+                ["Name"] = "bad_helper2.exe",
+                ["Path"] = @"C:\ProgramData\bad_helper2.exe",
+                ["Signed"] = "No",
+                ["RiskBand"] = "Warning"
+            }
+        });
+
+        var response = engine.Ask("Are there any suspicious or warning items?", provider);
+
+        Assert.Equal(6, response.Cards.Count);
+        Assert.Equal(AssistantVerdict.Suspicious, response.Cards[0].Verdict);
+        Assert.Equal(AssistantVerdict.Suspicious, response.Cards[1].Verdict);
+        Assert.Contains("2 suspicious", response.Text, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("7 caution", response.Text, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void AssistantEngine_WholeListSafeToStopScan_PrioritizesHighResourceProcesses()
+    {
+        var engine = new AssistantEngine();
+        var provider = new FakeContextProvider();
+
+        provider.LiveItems.Add(new AssistantContextItem
+        {
+            ToolId = "ProcessAnalyzer",
+            ItemType = "Process",
+            Title = "notepad.exe (PID 2001)",
+            Metadata = new Dictionary<string, string>
+            {
+                ["Name"] = "notepad.exe",
+                ["Path"] = @"C:\Program Files\Notepad\notepad.exe",
+                ["Signed"] = "Yes",
+                ["Cpu"] = "0.2%",
+                ["Memory"] = "18 MB"
+            }
+        });
+
+        provider.LiveItems.Add(new AssistantContextItem
+        {
+            ToolId = "ProcessAnalyzer",
+            ItemType = "Process",
+            Title = "heavy_app.exe (PID 2002)",
+            Metadata = new Dictionary<string, string>
+            {
+                ["Name"] = "heavy_app.exe",
+                ["Path"] = @"C:\Program Files\HeavyApp\heavy_app.exe",
+                ["Signed"] = "Yes",
+                ["Cpu"] = "28.5%",
+                ["Memory"] = "1.4 GB",
+                ["InStartup"] = "Yes"
+            }
+        });
+
+        var response = engine.Ask("Is there anything safe to stop?", provider);
+
+        Assert.Equal(2, response.Cards.Count);
+        Assert.StartsWith("heavy_app.exe", response.Cards[0].Title, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
+    [InlineData("Got BSOD 0x0000007B on startup", "INACCESSIBLE_BOOT_DEVICE")]
+    [InlineData("Stop code 0x7B after cloning", "INACCESSIBLE_BOOT_DEVICE")]
+    [InlineData("Getting CRITICAL_PROCESS_DIED on boot", "CRITICAL_PROCESS_DIED")]
+    [InlineData("DISM failed with 0x800f081f", "0x800F081F")]
+    [InlineData("What does Event ID 41 mean?", "Event ID 41")]
+    [InlineData("Robocopy returned exit code 8", "Robocopy Exit Code 8")]
+    public void AssistantEngine_ErrorCodeDecoder_DecodesBsodDismEventAndToolCodes(string query, string expectedTitleFragment)
+    {
+        var engine = new AssistantEngine();
+        var provider = new FakeContextProvider();
+
+        var response = engine.Ask(query, provider);
+
+        Assert.NotEmpty(response.Cards);
+        Assert.Contains(expectedTitleFragment, response.Cards[0].Title, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("CDE Error Decoder", response.Cards[0].SourceReference, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void KnowledgeBaseService_SupportsTypoToleranceAndStemming()
+    {
+        var kb = new KnowledgeBaseService();
+
+        var typoResults = kb.Search("quaratine restore");
+        Assert.NotEmpty(typoResults);
+        Assert.Contains("Quarantine", typoResults[0].Title + " " + typoResults[0].Summary, StringComparison.OrdinalIgnoreCase);
+
+        var stemResults = kb.Search("quarantining files");
+        Assert.NotEmpty(stemResults);
+        Assert.Contains("Quarantine", stemResults[0].Title + " " + stemResults[0].Summary, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void KnowledgeBaseService_ExtractsQueryAwareSnippetFromLongSection()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), "CdeKbTest_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            var intro = string.Join(" ", System.Linq.Enumerable.Repeat(
+                "This introductory sentence describes general Windows maintenance procedures and standard diagnostic preparation steps.", 5));
+            var md = $"# Sample Maintenance Chapter\n\n## Long Diagnostics Section\n{intro} When you encounter uniqueDiagMarkerXyz during recovery, use Bootloader Repair immediately.\n";
+            File.WriteAllText(Path.Combine(tempDir, "01_Test.md"), md);
+
+            var kb = new KnowledgeBaseService(tempDir);
+            var results = kb.Search("uniqueDiagMarkerXyz");
+
+            Assert.Single(results);
+            Assert.Contains("uniqueDiagMarkerXyz", results[0].Summary, StringComparison.OrdinalIgnoreCase);
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+                Directory.Delete(tempDir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void AssistantEngine_SessionFollowUp_ResolvesNamedEntryPronoun()
+    {
+        var engine = new AssistantEngine();
+        var provider = new FakeContextProvider();
+
+        var first = engine.Ask("Is OneDrive safe to disable?", provider);
+        Assert.Single(first.Cards);
+        Assert.Equal(AssistantVerdict.SafeToDisable, first.Cards[0].Verdict);
+
+        var followUp = engine.Ask("Will it break anything if I disable it?", provider);
+        Assert.StartsWith("Following up on", followUp.Text, StringComparison.OrdinalIgnoreCase);
+        Assert.Single(followUp.Cards);
+        Assert.Equal(AssistantVerdict.SafeToDisable, followUp.Cards[0].Verdict);
+    }
+
+    [Fact]
+    public void AssistantEngine_SessionFollowUp_ResolvesPreviouslyCheckedItemAfterUnchecking()
+    {
+        var engine = new AssistantEngine();
+        var provider = new FakeContextProvider();
+        var entry = new StartupEntry
+        {
+            Name = "HP ENVY Photo 7100 (NET)",
+            Publisher = "HP Inc.",
+            IsSigned = true,
+            SignedDisplay = "HP Inc.",
+            FilePath = @"C:\Program Files\HP\HP ENVY Photo 7100 series\Bin\ScanToPCActivationApp.exe"
+        };
+        provider.CheckedItems.Add(new AssistantContextItem
+        {
+            ToolId = "StartupManager",
+            ItemType = nameof(StartupEntry),
+            Title = entry.Name,
+            SourceObject = entry
+        });
+
+        var first = engine.Ask("What is this?", provider);
+        Assert.Single(first.Cards);
+
+        provider.CheckedItems.Clear();
+
+        var followUp = engine.Ask("Will the printer stop working if I disable it?", provider);
+        Assert.StartsWith("Following up on", followUp.Text, StringComparison.OrdinalIgnoreCase);
+        Assert.Single(followUp.Cards);
+        Assert.Contains("printing will continue to work", followUp.Cards[0].Summary, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void AssistantEngine_ResetSession_ClearsFollowUpMemory()
+    {
+        var engine = new AssistantEngine();
+        var provider = new FakeContextProvider();
+
+        engine.Ask("Is OneDrive safe to disable?", provider);
+        engine.ResetSession();
+
+        var afterReset = engine.Ask("Will it break anything?", provider);
+        Assert.DoesNotContain("Following up on", afterReset.Text, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
+    [InlineData("PC boots to black screen", "Black Screen")]
+    [InlineData("Drive showing RAW partition", "RAW")]
+    [InlineData("100% disk usage and freezing", "100% Disk Usage")]
+    public void AssistantEngine_SymptomRunbooks_ReturnOrderedWorkflowSteps(string query, string expectedTitleFragment)
+    {
+        var engine = new AssistantEngine();
+        var provider = new FakeContextProvider();
+
+        var response = engine.Ask(query, provider);
+
+        Assert.Single(response.Cards);
+        Assert.Equal("WORKFLOW RUNBOOK", response.Cards[0].VerdictLabel);
+        Assert.Contains(expectedTitleFragment, response.Cards[0].Title, StringComparison.OrdinalIgnoreCase);
+        Assert.True(response.Cards[0].Evidence.Count >= 3);
+        Assert.StartsWith("Step 1:", response.Cards[0].Evidence[0], StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void AssistantResponseCard_BuildWorkOrderCopyText_FormatsTitleVerdictSummaryEvidenceAndRecommendation()
+    {
+        var card = new AssistantResponseCard
+        {
+            Title = "0x0000007B — INACCESSIBLE_BOOT_DEVICE",
+            Verdict = AssistantVerdict.Suspicious,
+            VerdictLabel = "BSOD STOP CODE",
+            Summary = "Windows lost access to the boot partition.",
+            Evidence = new List<string> { "Cause: AHCI/RAID mismatch", "Recommended CDE Tool: Bootloader Repair" },
+            Recommendation = "Check BIOS storage mode."
+        };
+
+        var text = card.BuildWorkOrderCopyText();
+
+        Assert.Contains("0x0000007B — INACCESSIBLE_BOOT_DEVICE [BSOD STOP CODE]", text);
+        Assert.Contains("Windows lost access to the boot partition.", text);
+        Assert.Contains("• Cause: AHCI/RAID mismatch", text);
+        Assert.Contains("Recommendation: Check BIOS storage mode.", text);
     }
 }

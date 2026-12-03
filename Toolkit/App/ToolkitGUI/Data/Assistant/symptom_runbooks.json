@@ -1,0 +1,215 @@
+[
+  {
+    "id": "runbook-black-screen-boot",
+    "title": "Workflow: Black Screen / Won't Boot / Boot Loop",
+    "triggers": [
+      "black screen",
+      "won't boot",
+      "wont boot",
+      "not booting",
+      "boot loop",
+      "no boot",
+      "stuck on spinning",
+      "automatic repair loop"
+    ],
+    "summary": "Triage path for systems failing to reach the Windows desktop, stuck in Automatic Repair, or booting to a black screen.",
+    "steps": [
+      "Run S.M.A.R.T. Analyzer (or CHU Pre-Boot in WinPE) to confirm the boot drive is physically healthy before attempting repairs.",
+      "Open Backup & Imaging to back up critical user data if the drive is healthy or showing early wear.",
+      "Run Bootloader Repair to inspect/rebuild the EFI System Partition and BCD store.",
+      "Run OS Repair (offline DISM + SFC) if the bootloader is intact but Windows fails during load.",
+      "If black screen occurs after login, check Startup Manager (Shell/Userinit) and Hijack Repair."
+    ],
+    "recommendation": "Start with S.M.A.R.T. Analyzer -> Backup & Imaging -> Bootloader Repair -> OS Repair."
+  },
+  {
+    "id": "runbook-100-disk-lag",
+    "title": "Workflow: 100% Disk Usage / Severe Lag / Freezing",
+    "triggers": [
+      "100% disk",
+      "100 percent disk",
+      "disk usage",
+      "severe lag",
+      "freezing",
+      "system hangs",
+      "sluggish",
+      "very slow"
+    ],
+    "summary": "Triage path for systems pinned at 100% disk activity, stuttering, or freezing under light load.",
+    "steps": [
+      "Open S.M.A.R.T. Analyzer first to rule out bad sectors, pending sectors, or NVMe thermal/wear throttling.",
+      "Open Process Analyzer and sort by CPU/RAM/Disk to spot runaway updaters, AV scans, or background bloat.",
+      "Open Startup Manager to disable non-essential startup apps and heavy third-party background services.",
+      "Run Temp File Cleaner to clear bloated temp/SoftwareDistribution caches.",
+      "Run OS Repair (DISM / SFC) and Fast Fixes if Windows Update or SearchIndexer is thrashing."
+    ],
+    "recommendation": "Check S.M.A.R.T. Analyzer first — 100% disk usage on a healthy SSD/HDD is usually resolved via Process Analyzer + Startup Manager + Fast Fixes."
+  },
+  {
+    "id": "runbook-raw-partition",
+    "title": "Workflow: Drive Showing RAW / Lost Partition",
+    "triggers": [
+      "raw partition",
+      "showing raw",
+      "shows raw",
+      "drive is raw",
+      "lost partition",
+      "unallocated",
+      "corrupt mft",
+      "corrupt gpt"
+    ],
+    "summary": "Safe recovery order when a volume appears as RAW or a partition disappears — always image/back up before writing repairs.",
+    "steps": [
+      "Check S.M.A.R.T. Analyzer immediately; do NOT run chkdsk /f on a physically failing drive.",
+      "Use Backup & Imaging or Storage Recovery snapshot/clone tools to preserve raw data first.",
+      "Open Storage Recovery to inspect GPT/MBR partition tables, VBR, and MFT health.",
+      "Recover/reconstruct the partition table or extract files before formatting."
+    ],
+    "recommendation": "Do not format or run chkdsk until you verify S.M.A.R.T. health and back up/image the drive in Storage Recovery."
+  },
+  {
+    "id": "runbook-windows-update-stuck",
+    "title": "Workflow: Windows Update Stuck / Failing",
+    "triggers": [
+      "windows update stuck",
+      "update failing",
+      "updates fail",
+      "wuauserv",
+      "softwaredistribution",
+      "update loop",
+      "can't update windows"
+    ],
+    "summary": "Reset and repair workflow for stuck, failing, or endlessly retrying Windows Updates.",
+    "steps": [
+      "Check free space on C: and run Temp File Cleaner (especially Windows Update cache) if space is low.",
+      "Open Fast Fixes and run the Windows Update / BITS / SoftwareDistribution reset.",
+      "Run OS Repair (DISM /RestoreHealth followed by SFC /scannow) to repair component store corruption.",
+      "Check Post-Op to ensure WinHTTP proxy and DNS are clean so update servers are reachable."
+    ],
+    "recommendation": "Run Temp File Cleaner -> Fast Fixes (Windows Update Reset) -> OS Repair (DISM + SFC)."
+  },
+  {
+    "id": "runbook-no-internet-proxy",
+    "title": "Workflow: No Internet / Proxy Hijack / Broken Winsock",
+    "triggers": [
+      "no internet",
+      "proxy hijack",
+      "winsock",
+      "can't connect",
+      "network broken",
+      "dns broken",
+      "internet not working"
+    ],
+    "summary": "Repair path for broken internet connectivity after malware cleanup, VPN removal, or proxy/Winsock tampering.",
+    "steps": [
+      "Open Hijack Repair to clear malicious browser/system proxy or hosts file entries.",
+      "Open Fast Fixes to reset Winsock, TCP/IP stack, and flush DNS.",
+      "Open Post-Op to verify WinHTTP proxy, DNS settings, and Explorer/network services are restored.",
+      "If third-party VPN/firewall LSP hooks were removed, reboot once to finalize Winsock reset."
+    ],
+    "recommendation": "Run Hijack Repair -> Fast Fixes (Winsock/DNS Reset) -> Post-Op verification."
+  },
+  {
+    "id": "runbook-malware-scam",
+    "title": "Workflow: Suspected Malware / Tech Support Scam / Browser Hijack",
+    "triggers": [
+      "tech support scam",
+      "browser hijack",
+      "suspected malware",
+      "got a virus",
+      "infected",
+      "ransomware",
+      "popup scam",
+      "fake alert"
+    ],
+    "summary": "End-to-end remediation workflow for infected systems, scam popups, and browser/persistence hijacks.",
+    "steps": [
+      "Open Process Analyzer to spot and terminate obvious unsigned/Temp/AppData scam processes.",
+      "Run Malware Cleanup (CST + Defender offline/quick scan) to quarantine active threats.",
+      "Open Startup Manager and inspect flagged/deviated Run, RunOnce, Scheduled Task, and Shell/Userinit entries.",
+      "Run Hijack Repair to clean browser policies, extensions, hosts file, and IFEO debuggers.",
+      "Open Uninstall Manager to remove PUPs/remote-access scam tools, then run Post-Op."
+    ],
+    "recommendation": "Follow: Process Analyzer -> Malware Cleanup (CST) -> Startup Manager -> Hijack Repair -> Uninstall Manager -> Post-Op."
+  },
+  {
+    "id": "runbook-random-bsod",
+    "title": "Workflow: Random BSODs / Crashes / Unexpected Reboots",
+    "triggers": [
+      "random bsod",
+      "blue screen",
+      "keeps crashing",
+      "unexpected reboot",
+      "random reboot",
+      "restarts randomly",
+      "bugcheck"
+    ],
+    "summary": "Diagnostic workflow to isolate whether random crashes are caused by storage, RAM/CPU hardware, or drivers/OS corruption.",
+    "steps": [
+      "Open System Health to inspect recent crash/bugcheck events, Event ID 41/1001, and faulting drivers.",
+      "Paste any stop code (e.g., 0x00000124, CRITICAL_PROCESS_DIED) into Ask Assistant to decode the exact cause.",
+      "Run S.M.A.R.T. Analyzer to rule out NVMe/SSD disconnects or bad sectors.",
+      "Run Diag & Repair / CHU Pre-Boot to stress-test RAM, CPU, and GPU.",
+      "Run OS Repair (DISM + SFC) if hardware passes and OS/driver corruption is suspected."
+    ],
+    "recommendation": "Inspect System Health -> S.M.A.R.T. Analyzer -> CHU Pre-Boot hardware tests -> OS Repair."
+  },
+  {
+    "id": "runbook-disk-full",
+    "title": "Workflow: C: Drive Full / Low Disk Space",
+    "triggers": [
+      "drive full",
+      "low disk space",
+      "out of space",
+      "c drive full",
+      "no space left",
+      "disk space"
+    ],
+    "summary": "Safe cleanup workflow to reclaim space on a full OS drive without deleting protected system files.",
+    "steps": [
+      "Run Temp File Cleaner to safely remove user temp, browser caches, crash dumps, and old update caches.",
+      "Open File Manager to inspect large folders ($RECYCLE.BIN, Windows.old, Logs, Downloads) and empty 0 B GUID folders.",
+      "Open Uninstall Manager to remove unused large applications or bloatware.",
+      "Check System Health / Backup & Imaging if shadow copies (System Volume Information) are consuming excessive space."
+    ],
+    "recommendation": "Start with Temp File Cleaner, then inspect large directories in File Manager and Uninstall Manager."
+  },
+  {
+    "id": "runbook-bitlocker",
+    "title": "Workflow: BitLocker Recovery / Locked Drive",
+    "triggers": [
+      "bitlocker",
+      "recovery key",
+      "drive is locked",
+      "encrypted drive",
+      "bitlocker prompt"
+    ],
+    "summary": "Handling BitLocker-encrypted drives in Windows or WinPE without risking data loss.",
+    "steps": [
+      "Obtain the 48-digit BitLocker recovery key from the user's Microsoft account, Azure AD/Entra, or printed backup.",
+      "Use Storage Recovery to check BitLocker lock status and unlock the volume before running file or bootloader repairs.",
+      "If BitLocker triggered after a BIOS/TPM update, suspend BitLocker in Windows before applying further firmware changes."
+    ],
+    "recommendation": "Unlock the volume in Storage Recovery with the 48-digit recovery key before attempting Bootloader or OS Repair."
+  },
+  {
+    "id": "runbook-overheating",
+    "title": "Workflow: Overheating / Thermal Shutdown",
+    "triggers": [
+      "overheating",
+      "thermal shutdown",
+      "running hot",
+      "high temp",
+      "fan loud",
+      "thermal throttling"
+    ],
+    "summary": "Triage workflow for systems shutting down under load or throttling due to high CPU/GPU/NVMe temperatures.",
+    "steps": [
+      "Check Process Analyzer for runaway CPU/GPU processes causing sustained 100% load.",
+      "Check S.M.A.R.T. Analyzer for elevated SSD/NVMe temperature warnings.",
+      "Run Diag & Repair / CHU Pre-Boot stress tests while monitoring fans, vents, and thermal paste condition.",
+      "Inspect physical cooling (clogged heatsinks, failed fan, dried thermal paste) if temperatures spike immediately under load."
+    ],
+    "recommendation": "Check Process Analyzer and S.M.A.R.T. temperatures first, then verify physical cooling and run Diag & Repair."
+  }
+]

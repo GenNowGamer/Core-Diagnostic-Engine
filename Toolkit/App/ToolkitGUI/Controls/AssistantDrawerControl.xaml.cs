@@ -29,7 +29,11 @@ namespace ToolkitGUI.Controls
         public void BindContext(IAssistantContextProvider provider)
         {
             if (_contextProvider != null)
+            {
                 _contextProvider.ContextChanged -= OnProviderContextChanged;
+                if (!string.Equals(_contextProvider.ToolId, provider.ToolId, StringComparison.OrdinalIgnoreCase))
+                    _engine.ResetSession();
+            }
 
             _contextProvider = provider;
             _contextProvider.ContextChanged += OnProviderContextChanged;
@@ -106,6 +110,7 @@ namespace ToolkitGUI.Controls
 
         private void Clear_Click(object sender, RoutedEventArgs e)
         {
+            _engine.ResetSession();
             _messages.Clear();
             AddWelcomeMessage();
         }
@@ -114,6 +119,24 @@ namespace ToolkitGUI.Controls
         {
             Visibility = Visibility.Collapsed;
             CloseRequested?.Invoke(this, EventArgs.Empty);
+        }
+
+        private async void CopyCard_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is not Button btn || btn.Tag is not AssistantResponseCard card)
+                return;
+
+            try
+            {
+                Clipboard.SetText(card.BuildWorkOrderCopyText());
+                btn.Content = "Copied ✓";
+                await System.Threading.Tasks.Task.Delay(1200);
+                btn.Content = "Copy";
+            }
+            catch
+            {
+                // Ignore clipboard lock errors from other processes
+            }
         }
 
         private void QueryInputBox_KeyDown(object sender, KeyEventArgs e)

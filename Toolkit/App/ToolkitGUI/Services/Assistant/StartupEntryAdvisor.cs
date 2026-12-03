@@ -193,7 +193,7 @@ namespace ToolkitGUI.Services.Assistant
                 evidence: evidence);
         }
 
-        public AssistantResponseCard? EvaluateByName(string query)
+        public AssistantResponseCard? EvaluateByName(string query, string? userQuery = null)
         {
             if (string.IsNullOrWhiteSpace(query))
                 return null;
@@ -208,7 +208,7 @@ namespace ToolkitGUI.Services.Assistant
                 Title = query.Trim(),
                 Verdict = verdict,
                 VerdictLabel = FormatVerdict(verdict),
-                Summary = BuildRuleSummary(rule, verdict, query),
+                Summary = BuildRuleSummary(rule, verdict, userQuery ?? query),
                 Evidence = new List<string> { "Matched curated startup/service knowledge base (live row not selected)." },
                 Recommendation = rule.Recommendation,
                 SourceReference = $"Rule: {rule.Id}"

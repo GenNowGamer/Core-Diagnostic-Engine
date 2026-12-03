@@ -54,6 +54,29 @@ namespace ToolkitGUI.Models.Assistant
         public bool HasEvidence => Evidence.Count > 0;
         public bool HasRecommendation => !string.IsNullOrWhiteSpace(Recommendation);
         public bool HasSourceReference => !string.IsNullOrWhiteSpace(SourceReference);
+
+        public string BuildWorkOrderCopyText()
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.Append(Title);
+            if (HasVerdict)
+                sb.Append($" [{VerdictLabel}]");
+            sb.AppendLine();
+
+            if (!string.IsNullOrWhiteSpace(Summary))
+                sb.AppendLine(Summary);
+
+            foreach (var ev in Evidence)
+            {
+                if (!string.IsNullOrWhiteSpace(ev))
+                    sb.AppendLine($"• {ev}");
+            }
+
+            if (HasRecommendation)
+                sb.AppendLine($"Recommendation: {Recommendation}");
+
+            return sb.ToString().TrimEnd();
+        }
     }
 
     public sealed class AssistantMessage

@@ -11,6 +11,7 @@ namespace ToolkitGUI.Views
         public string? DestinationPath { get; private set; }
         public bool DryRun { get; private set; }
         public bool MirrorMode { get; private set; }
+        private bool _updatingMode;
 
         public RobocopyConfigDialog()
         {
@@ -42,6 +43,22 @@ namespace ToolkitGUI.Views
         {
             DialogResult = false;
             Close();
+        }
+
+        private void StandardCopyCheckBox_Checked(object sender, RoutedEventArgs e)
+        {
+            if (_updatingMode || MirrorCheckBox == null) return;
+            _updatingMode = true;
+            MirrorCheckBox.IsChecked = false;
+            _updatingMode = false;
+        }
+
+        private void MirrorCheckBox_Checked(object sender, RoutedEventArgs e)
+        {
+            if (_updatingMode || StandardCopyCheckBox == null) return;
+            _updatingMode = true;
+            StandardCopyCheckBox.IsChecked = false;
+            _updatingMode = false;
         }
 
         private void PreviewButton_Click(object sender, RoutedEventArgs e)
