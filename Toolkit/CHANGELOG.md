@@ -16,6 +16,9 @@ The project mirrors the architecture of the proven MRI diagnostic platform while
 
 ## Session Update (2026-12-04)
 
+- **Repository Root Cleanup & AAA Checklist Sync (`AAA_Quality_Checklist.md`):**
+  - Removed obsolete May 2026 phase/manifest docs (`PHASE_1_2_COMPLETION_SUMMARY.md`, `PHASE_3_BOOT_ARCHITECTURE.md`, `CDE_BOOT_FILES_MANIFEST.md`, `CDE_Folder_Structure_Map.md`) and one-off scratch scripts/logs (`do_update.ps1`, `update_script.ps1`, `script_output.txt`) from the `Toolkit\` root.
+  - Updated `AAA_Quality_Checklist.md` to `v1.0.21` (`beta`) as of `2026-12-04`, recording completed milestones across `v1.0.15`–`v1.0.21` (Ask Assistant offline BM25/ONNX + optional Gemini Cloud AI, CST Win10/Win11 known-good baselines, Storage Recovery `.cdemap` imaging, Startup Manager Scheduled Tasks tab & FP/WinPE fixes, File Manager progress window, and Dark Theme default).
 - **Optional Cloud AI (Gemini) in Ask Assistant (`App\ToolkitGUI\Services\Assistant\CloudAiConfigService.cs`, `CloudAiPiiScrubber.cs`, `GeminiCloudClient.cs`, `SessionWorkflowSummaryStore.cs`, `AssistantEngine.cs`, `App\ToolkitGUI\Views\SettingsView.xaml/.cs`, `App\ToolkitGUI\Controls\AssistantDrawerControl.xaml/.cs`, `App\ToolkitGUI\ViewModels\SystemHealthViewModel.cs`, `App\ToolkitGUI\Services\WorkOrderService.cs`, `App\ToolkitGUI.Tests\CloudAiTests.cs`):**
   - Added optional, strictly read-only Google Gemini REST integration (default `gemini-flash-latest` alongside `gemini-2.5-flash-lite`; `gemini-2.5-pro` blocked in `CloudAiConfigService.Normalize`) with USB-portable, git-ignored config (`Config\assistant_cloud.json`) and automatic fallback to the offline engine when disconnected, unconfigured, or in WinPE.
   - Added deterministic client-side PII scrubbing (`CloudAiPiiScrubber`) redacting user profile paths, emails, IPv4s, and user/host names before sending; Work Order client fields are never sent.
