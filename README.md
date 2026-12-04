@@ -37,6 +37,7 @@ Whether diagnosing failing storage on an unbootable machine, neutralizing sophis
   - [5. System Repair & OS Restoration](#5-system-repair--os-restoration)
   - [6. Maintenance & Bench Utilities](#6-maintenance--bench-utilities)
   - [7. Case Management & Professional Deliverables](#7-case-management--professional-deliverables)
+  - [8. Built-In Ask Assistant (Offline + Optional Cloud AI)](#8-built-in-ask-assistant-offline--optional-cloud-ai)
 - [System Architecture](#system-architecture)
 - [Repository Layout](#repository-layout)
 - [Building & Deployment](#building--deployment)
@@ -254,6 +255,14 @@ The **System Health Check** view is CDE's central automated diagnostic clearingh
 * **Professional PDF Deliverables (`Logs\`):**  
   Powered by QuestPDF, CDE automatically compiles clean, beautifully formatted PDF deliverables for completed workflows. Reports include work order metadata, executive overall health statuses (`Healthy`, `Healthy with notes`, `Warning`, `Critical`), line-item test results, and plain-English findings with clear remediation notes, ready for presentation to customers or integration into shop ticketing systems.
 
+### 8. Built-In Ask Assistant (Offline + Optional Cloud AI)
+
+Accessible directly from every major CDE view via the **Ask Assistant** drawer, providing contextual technician guidance without leaving the workflow:
+
+* **100% Offline Engine (Default):** Combines BM25 keyword search with local ONNX semantic search across 130+ indexed User Guide articles, technician FAQs, symptom runbooks, Windows error code decoding, and Recycle Bin metadata decoding.
+* **Active & Cross-Tool Visibility:** Inspects checked items or the active view's flagged findings, ranks triage priorities, answers follow-up questions (`"Will it break anything?"`, `"How do I undo this?"`), and appends notes directly to an open Work Order.
+* **Optional Read-Only Cloud AI (Gemini):** Configurable in **Settings** via a USB-portable, git-ignored config (`Config\assistant_cloud.json`) with deterministic client-side PII scrubbing (redacting user paths, emails, IPs, and hostnames) and automatic fallback to the offline engine when disconnected or in WinPE.
+
 ---
 
 ## System Architecture
@@ -283,7 +292,7 @@ CDE is designed with clean architectural boundaries separating the user interfac
 ```
 
 * **WPF Frontend (`ToolkitGUI`):**  
-  Built on .NET 8 (C#) using standard Windows Presentation Foundation controls. Features full-screen responsive layouts, default Dark theme styling with persistent Light and Dark theme switching, live script progress streaming, and high-DPI scaling. Runs with `requireAdministrator` manifest elevation.
+  Built on .NET 8 (C#) using standard Windows Presentation Foundation controls. Features full-screen responsive layouts, an elevated Dark theme (layered card depth with soft shadows, crisp steel-blue borders, blue-gradient primary CTAs with clear secondary button hierarchy, rounded dark-slate controls, and animated indeterminate progress bars), persistent Light and Dark theme switching, live script progress streaming, and high-DPI scaling. Runs with `requireAdministrator` manifest elevation.
 * **PowerShell Orchestration Core (`Toolkit.Core.psm1`):**  
   Encapsulates common hardware detection, offline registry mounting, file system safety, and logging utilities. All scripts are strictly standardized to **UTF-8 with BOM** for flawless execution across Windows PowerShell 5.1 and modern PowerShell runtimes.
 * **Diagnostic CLI Companions:**  
