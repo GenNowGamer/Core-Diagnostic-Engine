@@ -77,6 +77,58 @@
             </Border>
             <Border Style="{DynamicResource CardStyle}" Margin="0,16,0,0">
                 <StackPanel>
+                    <TextBlock Text="ASK ASSISTANT — CLOUD AI (OPTIONAL)" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,10"/>
+                    <TextBlock Text="Optionally connect a Google Gemini API key (Paid Tier recommended) for free-form natural language answers while keeping CDE's offline engine as an automatic fallback."
+                               FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,12"/>
+
+                    <CheckBox x:Name="CloudAiEnabledCheckBox"
+                              Content="Enable Cloud AI (Gemini) in Ask Assistant"
+                              FontSize="13" FontWeight="SemiBold"
+                              Foreground="{DynamicResource TextPrimaryBrush}"
+                              Margin="0,0,0,12"/>
+
+                    <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="120"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Model:" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                        <ComboBox x:Name="CloudAiModelComboBox" Grid.Column="1" MaxWidth="280" HorizontalAlignment="Left"
+                                  Height="30" FontSize="12"/>
+                    </Grid>
+
+                    <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="120"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Gemini API Key:" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                        <PasswordBox x:Name="CloudAiApiKeyBox" Grid.Column="1" Width="360" HorizontalAlignment="Left"
+                                     Height="30" Padding="8,5" FontSize="12"
+                                     Background="{DynamicResource BackgroundDarkBrush}"
+                                     Foreground="{DynamicResource TextPrimaryBrush}"
+                                     BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"/>
+                    </Grid>
+
+                    <TextBlock Text="Guardrails: Strictly read-only (no execution), user paths &amp; PII are scrubbed before sending, Work Order notes are never sent, and the key stays in Config\assistant_cloud.json (git-ignored)."
+                               FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,12"/>
+
+                    <StackPanel Orientation="Horizontal">
+                        <Button x:Name="SaveCloudAiButton" Content="Save Cloud AI Settings"
+                                Width="180" Height="34" Margin="0,0,10,0"
+                                Style="{StaticResource ActionButtonStyle}"
+                                Click="SaveCloudAi_Click"/>
+                        <Button x:Name="TestCloudAiButton" Content="Test Connection"
+                                Width="140" Height="34" Margin="0,0,12,0"
+                                Style="{StaticResource ActionButtonStyle}"
+                                Click="TestCloudAi_Click"/>
+                        <TextBlock x:Name="CloudAiStatusText" VerticalAlignment="Center"
+                                   FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+            <Border Style="{DynamicResource CardStyle}" Margin="0,16,0,0">
+                <StackPanel>
                     <TextBlock Text="HELP" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,12"/>
                     <TextBlock Text="Open the CDE User Guide PDF for step-by-step instructions on diagnosing and repairing Windows PCs."
                                FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,12"/>

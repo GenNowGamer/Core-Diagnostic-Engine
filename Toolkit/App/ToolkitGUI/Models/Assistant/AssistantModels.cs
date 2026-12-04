@@ -89,8 +89,10 @@ namespace ToolkitGUI.Models.Assistant
     public sealed class AssistantMessage
     {
         public bool IsUser { get; set; }
+        public bool IsCloudResponse { get; set; }
         public DateTime Timestamp { get; set; } = DateTime.Now;
         public string Text { get; set; } = string.Empty;
+        public string SourceLabel { get; set; } = string.Empty;
         public List<AssistantResponseCard> Cards { get; set; } = new();
         public List<string> SuggestedPrompts { get; set; } = new();
 
@@ -98,6 +100,8 @@ namespace ToolkitGUI.Models.Assistant
         public bool HasText => !string.IsNullOrWhiteSpace(Text);
         public bool HasCards => Cards.Count > 0;
         public bool HasSuggestedPrompts => SuggestedPrompts.Count > 0;
+        public bool HasSourceLabel => !string.IsNullOrWhiteSpace(SourceLabel);
+        public bool ShowCloudActions => IsAssistant && IsCloudResponse && HasText && !HasCards;
         public string TimestampDisplay => Timestamp.ToString("HH:mm");
     }
 }

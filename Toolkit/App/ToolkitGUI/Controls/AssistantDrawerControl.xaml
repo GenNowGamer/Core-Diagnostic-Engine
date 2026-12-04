@@ -162,6 +162,43 @@
                                            FontSize="12" Margin="0,0,0,6"
                                            Foreground="{DynamicResource TextPrimaryBrush}"/>
 
+                                <!-- Cloud AI Natural-Language Footer (Source + Copy / Add to Work Order) -->
+                                <DockPanel Visibility="{Binding ShowCloudActions, Converter={StaticResource BoolToVis}}"
+                                           Margin="0,0,0,6">
+                                    <Button DockPanel.Dock="Right"
+                                            Content="Copy"
+                                            Click="CopyCloudMessage_Click"
+                                            Tag="{Binding}"
+                                            ToolTip="Copy response for work order"
+                                            Background="{DynamicResource BackgroundLightBrush}"
+                                            Foreground="{DynamicResource TextSecondaryBrush}"
+                                            BorderBrush="{DynamicResource BorderBrush}"
+                                            BorderThickness="1"
+                                            Padding="7,2"
+                                            FontSize="10"
+                                            Cursor="Hand"
+                                            Margin="6,0,0,0"/>
+                                    <Button DockPanel.Dock="Right"
+                                            Content="Add to Work Order"
+                                            Click="AddCloudMessageToWorkOrder_Click"
+                                            Tag="{Binding}"
+                                            Visibility="{Binding HasActiveWorkOrder, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}"
+                                            ToolTip="Append response to active Work Order notes"
+                                            Background="{DynamicResource BackgroundLightBrush}"
+                                            Foreground="{DynamicResource AccentBlueBrush}"
+                                            BorderBrush="{DynamicResource BorderBrush}"
+                                            BorderThickness="1"
+                                            Padding="7,2"
+                                            FontSize="10"
+                                            Cursor="Hand"
+                                            Margin="8,0,0,0"/>
+                                    <TextBlock Visibility="{Binding HasSourceLabel, Converter={StaticResource BoolToVis}}"
+                                               Text="{Binding SourceLabel}"
+                                               FontSize="10"
+                                               Foreground="{DynamicResource TextSecondaryBrush}"
+                                               VerticalAlignment="Center"/>
+                                </DockPanel>
+
                                 <!-- Response Cards -->
                                 <ItemsControl Visibility="{Binding HasCards, Converter={StaticResource BoolToVis}}"
                                               ItemsSource="{Binding Cards}">
@@ -327,7 +364,7 @@
                              TextChanged="QueryInputBox_TextChanged"
                              PreviewKeyDown="QueryInputBox_PreviewKeyDown"/>
 
-                    <Button Grid.Column="1" Content="Ask" Click="Send_Click"
+                    <Button x:Name="AskSendButton" Grid.Column="1" Content="Ask" Click="Send_Click"
                             Margin="6,0,0,0" Padding="14,6" Height="32"
                             Background="{DynamicResource AccentBlueBrush}" Foreground="White"
                             FontSize="12" FontWeight="SemiBold" BorderThickness="0" Cursor="Hand"/>

@@ -33,6 +33,7 @@ namespace ToolkitGUI.Controls
         private int _historyIndex = -1;
         private IAssistantContextProvider? _contextProvider;
         private bool _suppressSuggestions;
+        private bool _isAsking;
 
         public event EventHandler? CloseRequested;
 
@@ -43,6 +44,14 @@ namespace ToolkitGUI.Controls
             InitializeComponent();
             MessagesList.ItemsSource = _messages;
             AddWelcomeMessage();
+            CloudAiConfigService.ConfigChanged += OnCloudAiConfigChanged;
+            Unloaded += (_, _) => CloudAiConfigService.ConfigChanged -= OnCloudAiConfigChanged;
+        }
+
+        private void OnCloudAiConfigChanged(object? sender, EventArgs e)
+        {
+            _engine.ClearCloudAiFailure();
+            Dispatcher.InvokeAsync(RefreshSearchModeIndicator);
         }
 
         public void BindContext(IAssistantContextProvider provider)
@@ -97,10 +106,36 @@ namespace ToolkitGUI.Controls
 
         private async void RefreshSearchModeIndicator()
         {
+            bool cloudActive = _engine.IsCloudAiActive;
+            if (cloudActive && _engine.LastCloudAiFailed)
+            {
+                await Dispatcher.InvokeAsync(() =>
+                {
+                    SearchModeText.Text = "Offline Fallback";
+                    SearchModeBadge.ToolTip = $"Cloud AI unavailable ({_engine.LastCloudAiError ?? "offline"}) — using offline engine.";
+                    if (TryFindResource("AccentYellowBrush") is Brush brush)
+                        SearchModeDot.Fill = brush;
+                });
+                return;
+            }
+
+            if (cloudActive)
+            {
+                await Dispatcher.InvokeAsync(() =>
+                {
+                    SearchModeText.Text = "Cloud AI (Gemini)";
+                    SearchModeBadge.ToolTip = "Cloud AI (Gemini) is enabled. Prompts are read-only, PII-scrubbed, and fall back to offline mode when disconnected.";
+                    if (TryFindResource("AccentBlueBrush") is Brush brush)
+                        SearchModeDot.Fill = brush;
+                });
+                return;
+            }
+
             bool semantic = await System.Threading.Tasks.Task.Run(() => _engine.IsSemanticSearchActive);
             await Dispatcher.InvokeAsync(() =>
             {
                 SearchModeText.Text = semantic ? "Semantic Search" : "Keyword Mode";
+                SearchModeBadge.ToolTip = "Semantic Search uses local ONNX embeddings when available (live Windows); Keyword Mode uses offline BM25 + synonym matching (WinPE / fallback).";
                 var brushKey = semantic ? "AccentGreenBrush" : "AccentYellowBrush";
                 if (TryFindResource(brushKey) is Brush brush)
                     SearchModeDot.Fill = brush;
@@ -127,8 +162,11 @@ namespace ToolkitGUI.Controls
             });
         }
 
-        private void SubmitQuery(string query)
+        private async void SubmitQuery(string query)
         {
+            if (_isAsking)
+                return;
+
             var trimmed = (query ?? string.Empty).Trim();
             if (string.IsNullOrWhiteSpace(trimmed))
                 return;
@@ -148,12 +186,25 @@ namespace ToolkitGUI.Controls
                 IsUser = true,
                 Text = trimmed
             });
-
-            var response = _engine.Ask(trimmed, _contextProvider);
-            _messages.Add(response);
-            RefreshSearchModeIndicator();
-            RefreshWorkOrderState();
             ChatScrollViewer.ScrollToEnd();
+
+            _isAsking = true;
+            AskSendButton.IsEnabled = false;
+            AskSendButton.Content = "...";
+            try
+            {
+                var response = await _engine.AskAsync(trimmed, _contextProvider);
+                _messages.Add(response);
+                RefreshSearchModeIndicator();
+                RefreshWorkOrderState();
+                ChatScrollViewer.ScrollToEnd();
+            }
+            finally
+            {
+                _isAsking = false;
+                AskSendButton.IsEnabled = true;
+                AskSendButton.Content = "Ask";
+            }
         }
 
         private void Send_Click(object sender, RoutedEventArgs e)
@@ -204,6 +255,38 @@ namespace ToolkitGUI.Controls
                 return;
 
             bool added = WorkOrderService.AppendTechnicianNote(card.BuildWorkOrderCopyText());
+            if (!added)
+                RefreshWorkOrderState();
+
+            btn.Content = added ? "Added ✓" : "No active WO";
+            await System.Threading.Tasks.Task.Delay(1200);
+            btn.Content = "Add to Work Order";
+        }
+
+        private async void CopyCloudMessage_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is not Button btn || btn.Tag is not AssistantMessage msg || string.IsNullOrWhiteSpace(msg.Text))
+                return;
+
+            try
+            {
+                Clipboard.SetText(msg.Text);
+                btn.Content = "Copied ✓";
+                await System.Threading.Tasks.Task.Delay(1200);
+                btn.Content = "Copy";
+            }
+            catch
+            {
+                // Ignore clipboard lock errors
+            }
+        }
+
+        private async void AddCloudMessageToWorkOrder_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is not Button btn || btn.Tag is not AssistantMessage msg || string.IsNullOrWhiteSpace(msg.Text))
+                return;
+
+            bool added = WorkOrderService.AppendTechnicianNote(msg.Text);
             if (!added)
                 RefreshWorkOrderState();
 

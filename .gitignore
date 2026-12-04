@@ -127,3 +127,6 @@ Toolkit/Docs/
 *.docx
 *.rtf
 
+# Local Cloud AI API key (never commit)
+**/assistant_cloud.json
+

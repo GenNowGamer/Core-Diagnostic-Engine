@@ -6,6 +6,7 @@ using System.Text;
 using System.Threading.Tasks;
 using System.Windows;
 using ToolkitGUI.Services;
+using ToolkitGUI.Services.Assistant;
 using ToolkitGUI.ViewModels;
 
 namespace ToolkitGUI.Views
@@ -30,6 +31,63 @@ namespace ToolkitGUI.Views
             finally
             {
                 _initializingTheme = false;
+            }
+
+            LoadCloudAiSettings();
+        }
+
+        private void LoadCloudAiSettings()
+        {
+            CloudAiModelComboBox.ItemsSource = CloudAiConfigService.AvailableModels;
+            var cfg = CloudAiConfigService.Load();
+            CloudAiEnabledCheckBox.IsChecked = cfg.Enabled;
+            CloudAiModelComboBox.SelectedItem = CloudAiConfigService.AvailableModels.Contains(cfg.Model)
+                ? cfg.Model
+                : CloudAiConfigService.DefaultModel;
+            CloudAiApiKeyBox.Password = cfg.ApiKey;
+            CloudAiStatusText.Text = cfg.IsConfigured ? "Configured (Cloud AI active when online)" : "Offline mode (default)";
+        }
+
+        private CloudAiConfig BuildCloudAiConfigFromInputs() => new()
+        {
+            Enabled = CloudAiEnabledCheckBox.IsChecked == true,
+            Provider = "Gemini",
+            Model = CloudAiModelComboBox.SelectedItem as string ?? CloudAiConfigService.DefaultModel,
+            ApiKey = CloudAiApiKeyBox.Password?.Trim() ?? string.Empty
+        };
+
+        private void SaveCloudAi_Click(object sender, RoutedEventArgs e)
+        {
+            var cfg = BuildCloudAiConfigFromInputs();
+            if (CloudAiConfigService.Save(cfg))
+                CloudAiStatusText.Text = cfg.IsConfigured ? "Saved ✓ (Cloud AI enabled)" : "Saved ✓ (Offline mode)";
+            else
+                CloudAiStatusText.Text = "Could not save settings (read-only media?).";
+        }
+
+        private async void TestCloudAi_Click(object sender, RoutedEventArgs e)
+        {
+            var cfg = BuildCloudAiConfigFromInputs();
+            if (string.IsNullOrWhiteSpace(cfg.ApiKey))
+            {
+                CloudAiStatusText.Text = "Enter a Gemini API key first.";
+                return;
+            }
+
+            TestCloudAiButton.IsEnabled = false;
+            SaveCloudAiButton.IsEnabled = false;
+            CloudAiStatusText.Text = "Testing connection...";
+            try
+            {
+                var resp = await GeminiCloudClient.TestConnectionAsync(cfg);
+                CloudAiStatusText.Text = resp.Success
+                    ? $"Connected ✓ ({cfg.Model})"
+                    : $"Failed: {resp.ErrorMessage}";
+            }
+            finally
+            {
+                TestCloudAiButton.IsEnabled = true;
+                SaveCloudAiButton.IsEnabled = true;
             }
         }
 

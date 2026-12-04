@@ -475,6 +475,8 @@ namespace ToolkitGUI.Services
             if (report == null || string.IsNullOrWhiteSpace(report.WorkflowName))
                 return;
 
+            Services.Assistant.SessionWorkflowSummaryStore.Record(report);
+
             var active = GetActiveWorkOrder();
             if (active == null)
                 return;

@@ -829,20 +829,29 @@ namespace ToolkitGUI.ViewModels
                 .ToList();
         }
 
-        private AssistantContextItem ToAssistantContextItem(HealthFindingViewModel f) => new()
+        private AssistantContextItem ToAssistantContextItem(HealthFindingViewModel f)
         {
-            ToolId = ToolId,
-            ItemType = "HealthFinding",
-            Title = string.IsNullOrWhiteSpace(f.CheckLabel) ? f.StepName : f.CheckLabel,
-            Subtitle = f.DetailOverview,
-            SourceObject = f,
-            Metadata = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            var detail = (f.Detail ?? string.Empty).Trim();
+            if (detail.Length > 800)
+                detail = detail[..800] + "...";
+
+            return new()
             {
-                ["Name"] = string.IsNullOrWhiteSpace(f.CheckLabel) ? f.StepName : f.CheckLabel,
-                ["Status"] = f.Status,
-                ["Category"] = f.CategoryLabel,
-                ["Overview"] = string.IsNullOrWhiteSpace(f.DetailOverview) ? f.Detail : f.DetailOverview
-            }
-        };
+                ToolId = ToolId,
+                ItemType = "HealthFinding",
+                Title = string.IsNullOrWhiteSpace(f.CheckLabel) ? f.StepName : f.CheckLabel,
+                Subtitle = f.DetailOverview,
+                SourceObject = f,
+                Metadata = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["Name"] = string.IsNullOrWhiteSpace(f.CheckLabel) ? f.StepName : f.CheckLabel,
+                    ["Status"] = f.Status,
+                    ["Category"] = f.CategoryLabel,
+                    ["Overview"] = string.IsNullOrWhiteSpace(f.DetailOverview) ? f.Detail : f.DetailOverview,
+                    ["Detail"] = detail,
+                    ["Selected"] = ReferenceEquals(f, SelectedFinding) ? "Yes" : "No"
+                }
+            };
+        }
     }
 }

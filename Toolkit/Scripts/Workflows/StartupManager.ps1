@@ -93,9 +93,11 @@ function Get-StartupFolderContexts {
             Source       = 'All Users Startup'
         }
     } else {
+        $localDisabled = if (-not [string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) { Join-Path $env:LOCALAPPDATA 'CDE\DisabledStartup' } else { '' }
+        $commonDisabled = if (-not [string]::IsNullOrWhiteSpace($env:ProgramData)) { Join-Path $env:ProgramData 'CDE\DisabledStartup' } else { '' }
         $startupFolders = @(
-            @{ Path = [System.Environment]::GetFolderPath('Startup');       DisabledPath = (Join-Path $env:LOCALAPPDATA 'CDE\DisabledStartup'); Source = 'User Startup' },
-            @{ Path = [System.Environment]::GetFolderPath('CommonStartup'); DisabledPath = (Join-Path $env:ProgramData  'CDE\DisabledStartup'); Source = 'All Users Startup' }
+            @{ Path = [System.Environment]::GetFolderPath('Startup');       DisabledPath = $localDisabled;  Source = 'User Startup' },
+            @{ Path = [System.Environment]::GetFolderPath('CommonStartup'); DisabledPath = $commonDisabled; Source = 'All Users Startup' }
         )
     }
 
@@ -714,6 +716,7 @@ function Invoke-LegacyDisabledStartupMigration {
     # to the new external disabled path, preventing Windows from opening that folder in
     # Explorer on every boot.
     foreach ($context in (Get-StartupFolderContexts)) {
+        if ([string]::IsNullOrWhiteSpace($context.ActivePath) -or [string]::IsNullOrWhiteSpace($context.DisabledPath)) { continue }
         $legacyPath = Join-Path $context.ActivePath 'CDE_AutorunsDisabled'
         if (-not (Test-Path $legacyPath)) { continue }
 
@@ -790,7 +793,7 @@ function Add-StartupFolderEntries {
     )
 
     foreach ($folderContext in (Get-StartupFolderContexts)) {
-        if (Test-Path $folderContext.ActivePath) {
+        if (-not [string]::IsNullOrWhiteSpace($folderContext.ActivePath) -and (Test-Path $folderContext.ActivePath)) {
             Get-ChildItem $folderContext.ActivePath -File -ErrorAction SilentlyContinue | ForEach-Object {
                 $isEnabled = Get-StartupApprovedEnabledState `
                     -SourceGroup $folderContext.Source `
@@ -803,7 +806,7 @@ function Add-StartupFolderEntries {
             }
         }
 
-        if (Test-Path $folderContext.DisabledPath) {
+        if (-not [string]::IsNullOrWhiteSpace($folderContext.DisabledPath) -and (Test-Path $folderContext.DisabledPath)) {
             Get-ChildItem $folderContext.DisabledPath -File -ErrorAction SilentlyContinue | ForEach-Object {
                 $Entries.Add((New-StartupRow -Category $Category -RowType 'FileStartupItem' -SourceGroup $folderContext.Source -Name $_.BaseName -Publisher 'Unknown' -FilePath $_.FullName -Source $folderContext.Source -RegistryPath '' -ValueName '' -RegistryKey '' -RiskLevel 'Caution' -IsEnabled $false)) | Out-Null
             }

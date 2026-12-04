@@ -205,6 +205,7 @@ try {
         "goodware.db",
         "goodware.db-wal",
         "goodware.db-shm",
+        "assistant_cloud.json",
         "*.bak",
         "*.bak_*",
         "*.tmp",

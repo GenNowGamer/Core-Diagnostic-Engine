@@ -322,13 +322,16 @@ function Resolve-OneDriveStaleInstallPath {
     $relative = $Matches[3]
     $leaf = Split-Path -Path $relative -Leaf
 
+    $candidateRoots = [System.Collections.Generic.List[string]]::new()
+    $candidateRoots.Add($root) | Out-Null
+    foreach ($baseDir in @(${env:ProgramFiles}, ${env:ProgramFiles(x86)}, $env:LOCALAPPDATA)) {
+        if (-not [string]::IsNullOrWhiteSpace($baseDir)) {
+            $candidateRoots.Add((Join-Path $baseDir 'Microsoft OneDrive')) | Out-Null
+        }
+    }
+
     $roots = [System.Collections.Generic.List[string]]::new()
-    foreach ($candidateRoot in @(
-            $root,
-            (Join-Path ${env:ProgramFiles} 'Microsoft OneDrive'),
-            (Join-Path ${env:ProgramFiles(x86)} 'Microsoft OneDrive'),
-            (Join-Path $env:LOCALAPPDATA 'Microsoft OneDrive')
-        )) {
+    foreach ($candidateRoot in $candidateRoots) {
         if ([string]::IsNullOrWhiteSpace($candidateRoot)) { continue }
         $isContainer = $false
         try {
@@ -1811,7 +1814,14 @@ function Test-WinlogonValueDeviation {
 }
 
 function Get-WinlogonBackupDirectory {
-    $dir = Join-Path $env:ProgramData 'CDE\WinlogonBackups'
+    $baseData = if (-not [string]::IsNullOrWhiteSpace($env:ProgramData)) {
+        $env:ProgramData
+    } elseif (-not [string]::IsNullOrWhiteSpace($env:SystemDrive)) {
+        Join-Path $env:SystemDrive 'ProgramData'
+    } else {
+        $env:TEMP
+    }
+    $dir = if (-not [string]::IsNullOrWhiteSpace($baseData)) { Join-Path $baseData 'CDE\WinlogonBackups' } else { '' }
     if (-not (Test-Path -LiteralPath $dir)) {
         New-Item -Path $dir -ItemType Directory -Force | Out-Null
     }

@@ -2,7 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
 using ToolkitGUI.Models;
 using ToolkitGUI.Models.Assistant;
 
@@ -37,6 +40,7 @@ namespace ToolkitGUI.Services.Assistant
         private readonly ErrorCodeAdvisor _errorCodeAdvisor;
         private readonly SymptomRunbookAdvisor _runbookAdvisor;
 
+        private readonly List<(string Role, string Text)> _conversationHistory = new();
         private List<AssistantContextItem> _lastEvaluatedItems = new();
         private string? _lastNamedSubject;
         private string? _lastToolId;
@@ -57,12 +61,240 @@ namespace ToolkitGUI.Services.Assistant
 
         public void ResetSession()
         {
+            _conversationHistory.Clear();
             _lastEvaluatedItems.Clear();
             _lastNamedSubject = null;
             _lastToolId = null;
+            ClearCloudAiFailure();
         }
 
         public bool IsSemanticSearchActive => _kb.IsSemanticSearchActive;
+        public bool IsCloudAiActive => CloudAiConfigService.Load().IsConfigured;
+        public bool LastCloudAiFailed { get; private set; }
+        public string? LastCloudAiError { get; private set; }
+
+        public void ClearCloudAiFailure()
+        {
+            LastCloudAiFailed = false;
+            LastCloudAiError = null;
+        }
+
+        public async Task<AssistantMessage> AskAsync(
+            string userQuery,
+            IAssistantContextProvider? provider,
+            CancellationToken ct = default)
+        {
+            var config = CloudAiConfigService.Load();
+            if (!config.IsConfigured || string.IsNullOrWhiteSpace(userQuery))
+                return await Task.Run(() => Ask(userQuery, provider), ct).ConfigureAwait(false);
+
+            var query = userQuery.Trim();
+            if (provider != null && _lastToolId != null
+                && !string.Equals(_lastToolId, provider.ToolId, StringComparison.OrdinalIgnoreCase))
+            {
+                ResetSession();
+            }
+            _lastToolId = provider?.ToolId;
+
+            var cdeContext = await Task.Run(() => BuildCloudContext(query, provider), ct).ConfigureAwait(false);
+            var scrubbedQuery = CloudAiPiiScrubber.Scrub(query);
+            var scrubbedContext = CloudAiPiiScrubber.Scrub(cdeContext);
+
+            var cloudResp = await GeminiCloudClient.GenerateAsync(
+                config,
+                scrubbedQuery,
+                scrubbedContext,
+                _conversationHistory,
+                ct).ConfigureAwait(false);
+
+            if (cloudResp.Success)
+            {
+                ClearCloudAiFailure();
+                var cleanText = AssistantResponseCard.StripBackticks(cloudResp.Text);
+                _conversationHistory.Add(("user", scrubbedQuery));
+                _conversationHistory.Add(("model", cleanText));
+                while (_conversationHistory.Count > 10)
+                    _conversationHistory.RemoveAt(0);
+
+                return new AssistantMessage
+                {
+                    IsUser = false,
+                    IsCloudResponse = true,
+                    Text = cleanText,
+                    SourceLabel = $"Cloud AI • {config.Model}"
+                };
+            }
+
+            LastCloudAiFailed = true;
+            LastCloudAiError = cloudResp.ErrorMessage;
+            var fallback = await Task.Run(() => Ask(userQuery, provider), ct).ConfigureAwait(false);
+            fallback.Text = string.IsNullOrWhiteSpace(fallback.Text)
+                ? "[Offline fallback — Cloud AI unavailable]"
+                : $"[Offline fallback — Cloud AI unavailable]\n{fallback.Text}";
+            return fallback;
+        }
+
+        private string BuildCloudContext(string query, IAssistantContextProvider? provider)
+        {
+            var sb = new StringBuilder();
+            if (provider != null)
+                sb.AppendLine($"Active CDE Tool: {provider.ToolDisplayName} ({provider.ToolId})");
+
+            var checkedItems = provider?.GetCheckedItems() ?? Array.Empty<AssistantContextItem>();
+            if (checkedItems.Count > 0)
+            {
+                sb.AppendLine($"Checked Items ({checkedItems.Count} total, showing up to 8):");
+                foreach (var item in checkedItems.Take(8))
+                    AppendCloudContextItem(sb, item, query);
+            }
+            else if (provider != null)
+            {
+                var allItems = provider.GetAllItems();
+                var namedMatches = provider.FindItemsByName(query);
+                var selectedItems = new List<AssistantContextItem>();
+                var flaggedItems = new List<AssistantContextItem>();
+
+                foreach (var item in allItems)
+                {
+                    if (item.Metadata.TryGetValue("Selected", out var sel)
+                        && string.Equals(sel, "Yes", StringComparison.OrdinalIgnoreCase))
+                    {
+                        selectedItems.Add(item);
+                    }
+
+                    if (IsFlaggedContextItem(item, query))
+                        flaggedItems.Add(item);
+                }
+
+                if (allItems.Count > 0)
+                    sb.AppendLine($"Active View Summary: {allItems.Count} total items, {flaggedItems.Count} flagged.");
+
+                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var ordered = new List<AssistantContextItem>();
+
+                foreach (var item in namedMatches.Take(4))
+                {
+                    if (seen.Add(item.Title))
+                        ordered.Add(item);
+                }
+                foreach (var item in selectedItems)
+                {
+                    if (ordered.Count >= 10) break;
+                    if (seen.Add(item.Title))
+                        ordered.Add(item);
+                }
+                foreach (var item in flaggedItems)
+                {
+                    if (ordered.Count >= 10) break;
+                    if (seen.Add(item.Title))
+                        ordered.Add(item);
+                }
+
+                if (ordered.Count > 0)
+                {
+                    sb.AppendLine("Active View Findings (relevant / selected / flagged):");
+                    foreach (var item in ordered)
+                        AppendCloudContextItem(sb, item, query);
+                }
+            }
+
+            if (provider == null
+                || string.Equals(provider.ToolId, "Dashboard", StringComparison.OrdinalIgnoreCase)
+                || IsCrossToolSummaryIntent(query))
+            {
+                var crossTool = SessionWorkflowSummaryStore.BuildCompactSummary(1500);
+                if (!string.IsNullOrWhiteSpace(crossTool))
+                {
+                    sb.AppendLine("Session Workflow Results (Cross-Tool Summary):");
+                    sb.AppendLine(crossTool);
+                }
+            }
+
+            var kbCards = _kb.Search(query, provider?.ToolId, maxResults: 3);
+            if (kbCards.Count > 0)
+            {
+                sb.AppendLine("Relevant CDE Documentation:");
+                foreach (var kb in kbCards)
+                    sb.AppendLine($"- {kb.Title}: {kb.Summary}");
+            }
+
+            return sb.ToString().Trim();
+        }
+
+        private void AppendCloudContextItem(StringBuilder sb, AssistantContextItem item, string query)
+        {
+            var card = EvaluateContextItem(item, query);
+            item.Metadata.TryGetValue("Status", out var status);
+            item.Metadata.TryGetValue("Detail", out var detail);
+            item.Metadata.TryGetValue("Selected", out var selected);
+
+            var statusTag = !string.IsNullOrWhiteSpace(status) ? $" [{status}]" : string.Empty;
+            var selTag = string.Equals(selected, "Yes", StringComparison.OrdinalIgnoreCase) ? " (Currently Viewing)" : string.Empty;
+
+            if (card != null)
+            {
+                var verdict = card.HasVerdict ? $" [{card.VerdictLabel}]" : statusTag;
+                sb.AppendLine($"- {card.Title}{verdict}{selTag}: {card.Summary}");
+            }
+            else
+            {
+                sb.AppendLine($"- {item.Title}{statusTag}{selTag}: {item.Subtitle}");
+            }
+
+            if (!string.IsNullOrWhiteSpace(detail))
+            {
+                var clipped = detail.Length > 600 ? detail[..600] + "..." : detail;
+                sb.AppendLine($"  Details: {clipped.Replace("\r\n", " | ").Replace("\n", " | ")}");
+            }
+        }
+
+        private bool IsFlaggedContextItem(AssistantContextItem item, string query)
+        {
+            foreach (var key in new[] { "Status", "Risk", "Severity" })
+            {
+                if (item.Metadata.TryGetValue(key, out var val) && !string.IsNullOrWhiteSpace(val))
+                {
+                    if (val.Contains("Warn", StringComparison.OrdinalIgnoreCase)
+                        || val.Contains("Fail", StringComparison.OrdinalIgnoreCase)
+                        || val.Contains("Error", StringComparison.OrdinalIgnoreCase)
+                        || val.Contains("Suspicious", StringComparison.OrdinalIgnoreCase)
+                        || val.Contains("Caution", StringComparison.OrdinalIgnoreCase)
+                        || val.Contains("Critical", StringComparison.OrdinalIgnoreCase)
+                        || val.Contains("High", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            var card = EvaluateContextItem(item, query);
+            return card != null && (card.Verdict == AssistantVerdict.Suspicious || card.Verdict == AssistantVerdict.Caution);
+        }
+
+        private static bool IsCrossToolSummaryIntent(string query)
+        {
+            if (string.IsNullOrWhiteSpace(query))
+                return false;
+
+            return query.Contains("summarize", StringComparison.OrdinalIgnoreCase)
+                || query.Contains("summary", StringComparison.OrdinalIgnoreCase)
+                || query.Contains("everything", StringComparison.OrdinalIgnoreCase)
+                || query.Contains("overall", StringComparison.OrdinalIgnoreCase)
+                || query.Contains("fix first", StringComparison.OrdinalIgnoreCase)
+                || query.Contains("priority", StringComparison.OrdinalIgnoreCase)
+                || query.Contains("other tool", StringComparison.OrdinalIgnoreCase)
+                || query.Contains("all scan", StringComparison.OrdinalIgnoreCase)
+                || query.Contains("all test", StringComparison.OrdinalIgnoreCase)
+                || query.Contains("found on this pc", StringComparison.OrdinalIgnoreCase)
+                || query.Contains("health check", StringComparison.OrdinalIgnoreCase)
+                || query.Contains("diag", StringComparison.OrdinalIgnoreCase)
+                || query.Contains("smart", StringComparison.OrdinalIgnoreCase)
+                || query.Contains("chu", StringComparison.OrdinalIgnoreCase)
+                || query.Contains("cst", StringComparison.OrdinalIgnoreCase)
+                || query.Contains("malware", StringComparison.OrdinalIgnoreCase)
+                || query.Contains("storage", StringComparison.OrdinalIgnoreCase)
+                || query.Contains("boot", StringComparison.OrdinalIgnoreCase);
+        }
 
         public AssistantMessage Ask(string userQuery, IAssistantContextProvider? provider)
         {
