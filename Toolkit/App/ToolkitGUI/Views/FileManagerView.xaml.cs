@@ -2354,6 +2354,19 @@ namespace ToolkitGUI.Views
             return list;
         }
 
+        public bool CanClearCheckedItems => true;
+
+        public void ClearCheckedItems()
+        {
+            foreach (var item in TopItemsListView.Items.OfType<FileItem>()
+                         .Concat(BottomItemsListView.Items.OfType<FileItem>()))
+            {
+                if (item.IsChecked)
+                    item.IsChecked = false;
+            }
+            ContextChanged?.Invoke(this, EventArgs.Empty);
+        }
+
         public IReadOnlyList<AssistantContextItem> GetAllItems()
         {
             var activeListView = _activePane == Pane.Top ? TopItemsListView : BottomItemsListView;

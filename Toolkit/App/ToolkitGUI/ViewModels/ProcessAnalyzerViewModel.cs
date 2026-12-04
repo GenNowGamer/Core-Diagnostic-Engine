@@ -1172,6 +1172,15 @@ namespace ToolkitGUI.ViewModels
                 .ToList();
         }
 
+        public bool CanClearCheckedItems => true;
+
+        public void ClearCheckedItems()
+        {
+            foreach (var proc in FilteredProcesses.Where(p => p.IsAssistantSelected))
+                proc.IsAssistantSelected = false;
+            NotifyAssistantContextChanged();
+        }
+
         public IReadOnlyList<AssistantContextItem> GetAllItems()
         {
             return FilteredProcesses

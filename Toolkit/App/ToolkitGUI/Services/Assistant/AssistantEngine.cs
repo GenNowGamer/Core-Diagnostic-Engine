@@ -25,6 +25,12 @@ namespace ToolkitGUI.Services.Assistant
             @"\b(it|this|that|them|these|those|why)\b",
             RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
+        private static readonly Lazy<KnowledgeBaseService> SharedKb = new(() => new KnowledgeBaseService());
+        private static readonly Lazy<StartupEntryAdvisor> SharedStartupAdvisor = new(() => new StartupEntryAdvisor());
+        private static readonly Lazy<ToolItemAdvisor> SharedToolAdvisor = new(() => new ToolItemAdvisor());
+        private static readonly Lazy<ErrorCodeAdvisor> SharedErrorCodeAdvisor = new(() => new ErrorCodeAdvisor());
+        private static readonly Lazy<SymptomRunbookAdvisor> SharedRunbookAdvisor = new(() => new SymptomRunbookAdvisor());
+
         private readonly KnowledgeBaseService _kb;
         private readonly StartupEntryAdvisor _startupAdvisor;
         private readonly ToolItemAdvisor _toolAdvisor;
@@ -42,11 +48,11 @@ namespace ToolkitGUI.Services.Assistant
             ErrorCodeAdvisor? errorCodeAdvisor = null,
             SymptomRunbookAdvisor? runbookAdvisor = null)
         {
-            _kb = kb ?? new KnowledgeBaseService();
-            _startupAdvisor = startupAdvisor ?? new StartupEntryAdvisor();
-            _toolAdvisor = toolAdvisor ?? new ToolItemAdvisor();
-            _errorCodeAdvisor = errorCodeAdvisor ?? new ErrorCodeAdvisor();
-            _runbookAdvisor = runbookAdvisor ?? new SymptomRunbookAdvisor();
+            _kb = kb ?? SharedKb.Value;
+            _startupAdvisor = startupAdvisor ?? SharedStartupAdvisor.Value;
+            _toolAdvisor = toolAdvisor ?? SharedToolAdvisor.Value;
+            _errorCodeAdvisor = errorCodeAdvisor ?? SharedErrorCodeAdvisor.Value;
+            _runbookAdvisor = runbookAdvisor ?? SharedRunbookAdvisor.Value;
         }
 
         public void ResetSession()
@@ -56,7 +62,69 @@ namespace ToolkitGUI.Services.Assistant
             _lastToolId = null;
         }
 
+        public bool IsSemanticSearchActive => _kb.IsSemanticSearchActive;
+
         public AssistantMessage Ask(string userQuery, IAssistantContextProvider? provider)
+        {
+            var message = AskCore(userQuery, provider);
+            PopulateContextualFollowUps(message, userQuery, provider);
+            SanitizeMessage(message);
+            return message;
+        }
+
+        private void PopulateContextualFollowUps(AssistantMessage message, string userQuery, IAssistantContextProvider? provider)
+        {
+            if (message.Cards.Count == 0 || message.SuggestedPrompts.Count > 0)
+                return;
+
+            var trimmedQuery = (userQuery ?? string.Empty).Trim();
+            var candidates = new List<string>();
+            bool hasSessionMemory = _lastEvaluatedItems.Count > 0 || !string.IsNullOrWhiteSpace(_lastNamedSubject);
+
+            if (hasSessionMemory && (message.Text.StartsWith("Analyzed ", StringComparison.OrdinalIgnoreCase)
+                || message.Text.StartsWith("Found ", StringComparison.OrdinalIgnoreCase)
+                || message.Text.StartsWith("Matched known", StringComparison.OrdinalIgnoreCase)
+                || message.Text.StartsWith("Following up on ", StringComparison.OrdinalIgnoreCase)))
+            {
+                candidates.Add("Will it break anything?");
+                candidates.Add("How do I undo this?");
+            }
+            else if (message.Text.StartsWith("Decoded", StringComparison.OrdinalIgnoreCase)
+                     || message.Text.StartsWith("Recommended CDE troubleshooting workflow", StringComparison.OrdinalIgnoreCase))
+            {
+                if (provider != null)
+                {
+                    foreach (var prompt in provider.QuickPrompts.Take(2))
+                        candidates.Add(prompt);
+                }
+            }
+
+            foreach (var candidate in candidates)
+            {
+                if (!string.Equals(candidate, trimmedQuery, StringComparison.OrdinalIgnoreCase)
+                    && !message.SuggestedPrompts.Contains(candidate, StringComparer.OrdinalIgnoreCase))
+                {
+                    message.SuggestedPrompts.Add(candidate);
+                    if (message.SuggestedPrompts.Count >= 3)
+                        break;
+                }
+            }
+        }
+
+        private static void SanitizeMessage(AssistantMessage message)
+        {
+            message.Text = AssistantResponseCard.StripBackticks(message.Text);
+            foreach (var card in message.Cards)
+            {
+                card.Title = AssistantResponseCard.StripBackticks(card.Title);
+                card.Summary = AssistantResponseCard.StripBackticks(card.Summary);
+                card.Recommendation = AssistantResponseCard.StripBackticks(card.Recommendation);
+                for (int i = 0; i < card.Evidence.Count; i++)
+                    card.Evidence[i] = AssistantResponseCard.StripBackticks(card.Evidence[i]);
+            }
+        }
+
+        private AssistantMessage AskCore(string userQuery, IAssistantContextProvider? provider)
         {
             var query = (userQuery ?? string.Empty).Trim();
             if (string.IsNullOrWhiteSpace(query))
@@ -291,6 +359,7 @@ namespace ToolkitGUI.Services.Assistant
                             continue;
 
                         bool isBloat = _toolAdvisor.IsBloatwareProgram(item);
+                        bool alreadyDisabled = IsAlreadyDisabled(item);
                         var card = EvaluateContextItem(item, query);
                         if (card == null)
                             continue;
@@ -303,7 +372,7 @@ namespace ToolkitGUI.Services.Assistant
 
                         if (card.Verdict == AssistantVerdict.Suspicious) suspiciousCount++;
                         else if (card.Verdict == AssistantVerdict.Caution) cautionCount++;
-                        else if (card.Verdict == AssistantVerdict.SafeToDisable) safeCount++;
+                        else if (!alreadyDisabled && card.Verdict == AssistantVerdict.SafeToDisable) safeCount++;
 
                         if (isBloat) bloatCount++;
 
@@ -311,7 +380,7 @@ namespace ToolkitGUI.Services.Assistant
                             ? isBloat
                             : (lookingForRisk
                                 ? (card.Verdict == AssistantVerdict.Suspicious || card.Verdict == AssistantVerdict.Caution)
-                                : card.Verdict == AssistantVerdict.SafeToDisable);
+                                : (!alreadyDisabled && card.Verdict == AssistantVerdict.SafeToDisable));
 
                         if (!matches)
                             continue;
@@ -496,6 +565,17 @@ namespace ToolkitGUI.Services.Assistant
                 || query.StartsWith("which ", StringComparison.OrdinalIgnoreCase);
 
             return startsAsGeneral && !ItemActionVerbRegex.IsMatch(query);
+        }
+
+        private static bool IsAlreadyDisabled(AssistantContextItem item)
+        {
+            if (item.SourceObject is StartupEntry entry)
+                return !entry.IsEnabled;
+
+            if (item.SourceObject is ServiceEntry svc)
+                return string.Equals(svc.StartupType, "Disabled", StringComparison.OrdinalIgnoreCase);
+
+            return false;
         }
 
         private static bool IsItemAnalysisIntent(string query)

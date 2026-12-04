@@ -398,6 +398,37 @@ namespace ToolkitGUI.Services
             NotifyChanged();
         }
 
+        public static bool AppendTechnicianNote(string noteText)
+        {
+            if (string.IsNullOrWhiteSpace(noteText))
+                return false;
+
+            var active = GetActiveWorkOrder();
+            if (active == null || !File.Exists(active.WorkOrderPath))
+                return false;
+
+            try
+            {
+                var root = JsonNode.Parse(File.ReadAllText(active.WorkOrderPath)) as JsonObject;
+                if (root == null || !string.Equals(root["Status"]?.GetValue<string>(), "Open", StringComparison.OrdinalIgnoreCase))
+                    return false;
+
+                var existing = (root["TechnicianNotes"]?.GetValue<string>() ?? string.Empty).TrimEnd();
+                var entry = $"[Ask Assistant — {DateTime.Now:yyyy-MM-dd HH:mm}]\n{noteText.Trim()}";
+                root["TechnicianNotes"] = string.IsNullOrWhiteSpace(existing)
+                    ? entry
+                    : $"{existing}\n\n{entry}";
+
+                File.WriteAllText(active.WorkOrderPath, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+                NotifyChanged();
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
         public static string CloseActiveWorkOrder(WorkOrderFormData? form)
         {
             var active = GetActiveWorkOrder() ?? throw new InvalidOperationException("No active work order to close.");

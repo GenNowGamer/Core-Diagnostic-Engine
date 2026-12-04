@@ -603,6 +603,26 @@ namespace ToolkitGUI.Views
             return checkedFindings.Concat(checkedSuppressed).ToList();
         }
 
+        public bool CanClearCheckedItems => true;
+
+        public void ClearCheckedItems()
+        {
+            if (_presentation == null)
+                return;
+
+            foreach (var f in _presentation.Findings)
+            {
+                if (f.IsSelected)
+                    f.IsSelected = false;
+            }
+            foreach (var f in _presentation.SuppressedFindings)
+            {
+                if (f.IsAssistantSelected)
+                    f.IsAssistantSelected = false;
+            }
+            ContextChanged?.Invoke(this, EventArgs.Empty);
+        }
+
         public IReadOnlyList<AssistantContextItem> GetAllItems()
         {
             if (_presentation == null)

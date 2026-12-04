@@ -1475,6 +1475,17 @@ namespace ToolkitGUI.ViewModels
             return items;
         }
 
+        public bool CanClearCheckedItems => true;
+
+        public void ClearCheckedItems()
+        {
+            foreach (var entry in FilteredEntries.Where(e => e.IsAssistantSelected))
+                entry.IsAssistantSelected = false;
+            foreach (var svc in FilteredServices.Where(s => s.IsAssistantSelected))
+                svc.IsAssistantSelected = false;
+            NotifyAssistantContextChanged();
+        }
+
         public IReadOnlyList<AssistantContextItem> GetAllItems()
         {
             if (ActiveTab == TabServices)
@@ -1527,14 +1538,7 @@ namespace ToolkitGUI.ViewModels
                 if ((!string.IsNullOrWhiteSpace(entry.Name) && query.Contains(entry.Name, StringComparison.OrdinalIgnoreCase))
                     || (!string.IsNullOrWhiteSpace(entry.ValueName) && query.Contains(entry.ValueName, StringComparison.OrdinalIgnoreCase)))
                 {
-                    matches.Add(new AssistantContextItem
-                    {
-                        ToolId = ToolId,
-                        ItemType = nameof(StartupEntry),
-                        Title = entry.Name,
-                        Subtitle = entry.FilePath,
-                        SourceObject = entry
-                    });
+                    matches.Add(ToStartupContextItem(entry));
                 }
             }
 
@@ -1543,14 +1547,7 @@ namespace ToolkitGUI.ViewModels
                 if ((!string.IsNullOrWhiteSpace(svc.ServiceName) && query.Contains(svc.ServiceName, StringComparison.OrdinalIgnoreCase))
                     || (!string.IsNullOrWhiteSpace(svc.DisplayName) && query.Contains(svc.DisplayName, StringComparison.OrdinalIgnoreCase)))
                 {
-                    matches.Add(new AssistantContextItem
-                    {
-                        ToolId = ToolId,
-                        ItemType = nameof(ServiceEntry),
-                        Title = string.IsNullOrWhiteSpace(svc.DisplayName) ? svc.ServiceName : svc.DisplayName,
-                        Subtitle = svc.FilePath,
-                        SourceObject = svc
-                    });
+                    matches.Add(ToServiceContextItem(svc));
                 }
             }
 
@@ -1970,6 +1967,15 @@ namespace ToolkitGUI.ViewModels
                 .SelectMany(p => p.Children.Where(c => c.IsSelected))
                 .Select(ToAssistantItem)
                 .ToList();
+
+        public override bool CanClearCheckedItems => true;
+
+        public override void ClearCheckedItems()
+        {
+            foreach (var child in Folders.SelectMany(p => p.Children.Where(c => c.IsSelected)))
+                child.IsSelected = false;
+            NotifyAssistantContextChanged();
+        }
 
         public override IReadOnlyList<AssistantContextItem> GetAllItems()
             => Folders
@@ -2598,6 +2604,15 @@ namespace ToolkitGUI.ViewModels
                 .Where(p => p.IsAssistantSelected)
                 .Select(ToAssistantContextItem)
                 .ToList();
+        }
+
+        public bool CanClearCheckedItems => true;
+
+        public void ClearCheckedItems()
+        {
+            foreach (var prog in FilteredPrograms.Where(p => p.IsAssistantSelected))
+                prog.IsAssistantSelected = false;
+            NotifyAssistantContextChanged();
         }
 
         public IReadOnlyList<AssistantContextItem> GetAllItems()

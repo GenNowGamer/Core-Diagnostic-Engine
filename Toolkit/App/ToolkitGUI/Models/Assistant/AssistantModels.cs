@@ -37,6 +37,8 @@ namespace ToolkitGUI.Models.Assistant
         IReadOnlyList<AssistantContextItem> GetCheckedItems();
         IReadOnlyList<AssistantContextItem> GetAllItems() => Array.Empty<AssistantContextItem>();
         IReadOnlyList<AssistantContextItem> FindItemsByName(string query);
+        bool CanClearCheckedItems => false;
+        void ClearCheckedItems() { }
         event EventHandler? ContextChanged;
     }
 
@@ -55,25 +57,30 @@ namespace ToolkitGUI.Models.Assistant
         public bool HasRecommendation => !string.IsNullOrWhiteSpace(Recommendation);
         public bool HasSourceReference => !string.IsNullOrWhiteSpace(SourceReference);
 
+        public static string StripBackticks(string? text)
+        {
+            return string.IsNullOrEmpty(text) ? string.Empty : text.Replace("`", string.Empty);
+        }
+
         public string BuildWorkOrderCopyText()
         {
             var sb = new System.Text.StringBuilder();
-            sb.Append(Title);
+            sb.Append(StripBackticks(Title));
             if (HasVerdict)
                 sb.Append($" [{VerdictLabel}]");
             sb.AppendLine();
 
             if (!string.IsNullOrWhiteSpace(Summary))
-                sb.AppendLine(Summary);
+                sb.AppendLine(StripBackticks(Summary));
 
             foreach (var ev in Evidence)
             {
                 if (!string.IsNullOrWhiteSpace(ev))
-                    sb.AppendLine($"• {ev}");
+                    sb.AppendLine($"• {StripBackticks(ev)}");
             }
 
             if (HasRecommendation)
-                sb.AppendLine($"Recommendation: {Recommendation}");
+                sb.AppendLine($"Recommendation: {StripBackticks(Recommendation)}");
 
             return sb.ToString().TrimEnd();
         }

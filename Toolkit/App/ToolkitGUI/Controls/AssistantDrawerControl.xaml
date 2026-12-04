@@ -5,7 +5,8 @@
              Background="{DynamicResource BackgroundMidBrush}"
              BorderBrush="{DynamicResource BorderBrush}"
              BorderThickness="1,0,0,0"
-             TextElement.Foreground="{DynamicResource TextPrimaryBrush}">
+             TextElement.Foreground="{DynamicResource TextPrimaryBrush}"
+             PreviewKeyDown="UserControl_PreviewKeyDown">
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis"/>
 
@@ -38,9 +39,10 @@
             <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Padding" Value="8,4"/>
+            <Setter Property="Padding" Value="9,5"/>
             <Setter Property="Margin" Value="0,0,6,6"/>
             <Setter Property="FontSize" Value="11"/>
+            <Setter Property="MaxWidth" Value="310"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
@@ -50,7 +52,15 @@
                                 BorderThickness="{TemplateBinding BorderThickness}"
                                 CornerRadius="12"
                                 Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <ContentPresenter.Resources>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="TextWrapping" Value="Wrap"/>
+                                        <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                                        <Setter Property="MaxHeight" Value="34"/>
+                                    </Style>
+                                </ContentPresenter.Resources>
+                            </ContentPresenter>
                         </Border>
                     </ControlTemplate>
                 </Setter.Value>
@@ -74,8 +84,18 @@
             <Grid>
                 <StackPanel VerticalAlignment="Center">
                     <TextBlock Text="💬  Ask Assistant" FontSize="14" FontWeight="Bold"/>
-                    <TextBlock x:Name="ToolScopeText" Text="Offline CDE Assistant"
-                               FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                        <TextBlock x:Name="ToolScopeText" Text="Offline CDE Assistant"
+                                   FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                        <TextBlock Text="  •  " FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                        <StackPanel x:Name="SearchModeBadge" Orientation="Horizontal" VerticalAlignment="Center"
+                                    ToolTip="Semantic Search uses local ONNX embeddings when available (live Windows); Keyword Mode uses offline BM25 + synonym matching (WinPE / fallback).">
+                            <Ellipse x:Name="SearchModeDot" Width="6" Height="6" Fill="{DynamicResource AccentGreenBrush}"
+                                     VerticalAlignment="Center" Margin="0,1,4,0"/>
+                            <TextBlock x:Name="SearchModeText" Text="Semantic Search" FontSize="10"
+                                       Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </StackPanel>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                     <Button Content="Clear" Click="Clear_Click"
@@ -96,11 +116,25 @@
         <Border Grid.Row="1" Background="{DynamicResource BackgroundDarkBrush}"
                 BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1"
                 Padding="12,7">
-            <TextBlock x:Name="ContextBadgeText"
-                       Text="No items checked — general help mode"
-                       FontSize="11" FontWeight="SemiBold"
-                       Foreground="{DynamicResource AccentBlueBrush}"
-                       TextTrimming="CharacterEllipsis"/>
+            <DockPanel>
+                <Button x:Name="ClearCheckedBtn"
+                        DockPanel.Dock="Right"
+                        Content="Clear"
+                        Click="ClearChecked_Click"
+                        Visibility="Collapsed"
+                        Background="Transparent" BorderThickness="0"
+                        Foreground="{DynamicResource AccentBlueBrush}"
+                        FontSize="11" FontWeight="SemiBold"
+                        Padding="6,0" Margin="8,0,0,0"
+                        Cursor="Hand"
+                        ToolTip="Uncheck all attached items"/>
+                <TextBlock x:Name="ContextBadgeText"
+                           Text="No items checked — general help mode"
+                           FontSize="11" FontWeight="SemiBold"
+                           Foreground="{DynamicResource AccentBlueBrush}"
+                           TextTrimming="CharacterEllipsis"
+                           VerticalAlignment="Center"/>
+            </DockPanel>
         </Border>
 
         <!-- Chat Stream -->
@@ -185,6 +219,20 @@
                                                                 Padding="7,2"
                                                                 FontSize="10"
                                                                 Cursor="Hand"
+                                                                Margin="6,0,0,0"/>
+                                                        <Button DockPanel.Dock="Right"
+                                                                Content="Add to Work Order"
+                                                                Click="AddToWorkOrder_Click"
+                                                                Tag="{Binding}"
+                                                                Visibility="{Binding HasActiveWorkOrder, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}"
+                                                                ToolTip="Append card summary to active Work Order notes"
+                                                                Background="{DynamicResource BackgroundLightBrush}"
+                                                                Foreground="{DynamicResource AccentBlueBrush}"
+                                                                BorderBrush="{DynamicResource BorderBrush}"
+                                                                BorderThickness="1"
+                                                                Padding="7,2"
+                                                                FontSize="10"
+                                                                Cursor="Hand"
                                                                 Margin="8,0,0,0"/>
                                                         <TextBlock Visibility="{Binding HasSourceReference, Converter={StaticResource BoolToVis}}"
                                                                    Text="{Binding SourceReference}"
@@ -208,7 +256,8 @@
                                     </ItemsControl.ItemsPanel>
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <Button Content="{Binding}" Style="{StaticResource ChipButtonStyle}"
+                                            <Button Content="{Binding}" Tag="{Binding}" ToolTip="{Binding}"
+                                                    Style="{StaticResource ChipButtonStyle}"
                                                     Click="PromptChip_Click"/>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
@@ -232,7 +281,8 @@
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <Button Content="{Binding}" Style="{StaticResource ChipButtonStyle}"
+                        <Button Content="{Binding}" Tag="{Binding}" ToolTip="{Binding}"
+                                Style="{StaticResource ChipButtonStyle}"
                                 Click="PromptChip_Click"/>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
@@ -246,13 +296,21 @@
             <StackPanel>
                 <ListBox x:Name="SuggestionsList"
                          Visibility="Collapsed"
-                         MaxHeight="110"
+                         MaxHeight="120"
                          Margin="0,0,0,6"
                          Background="{DynamicResource BackgroundDarkBrush}"
                          BorderBrush="{DynamicResource BorderBrush}"
                          Foreground="{DynamicResource TextPrimaryBrush}"
                          FontSize="11"
-                         SelectionChanged="SuggestionsList_SelectionChanged"/>
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         PreviewMouseLeftButtonUp="SuggestionsList_PreviewMouseLeftButtonUp">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis"
+                                       ToolTip="{Binding}" Padding="2,2"/>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
 
                 <Grid>
                     <Grid.ColumnDefinitions>
@@ -267,7 +325,7 @@
                              BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
                              VerticalContentAlignment="Center"
                              TextChanged="QueryInputBox_TextChanged"
-                             KeyDown="QueryInputBox_KeyDown"/>
+                             PreviewKeyDown="QueryInputBox_PreviewKeyDown"/>
 
                     <Button Grid.Column="1" Content="Ask" Click="Send_Click"
                             Margin="6,0,0,0" Padding="14,6" Height="32"

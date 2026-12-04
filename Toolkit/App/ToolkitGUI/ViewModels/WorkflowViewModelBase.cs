@@ -1470,5 +1470,9 @@ namespace ToolkitGUI.ViewModels
         public virtual IReadOnlyList<AssistantContextItem> GetAllItems() => Array.Empty<AssistantContextItem>();
 
         public virtual IReadOnlyList<AssistantContextItem> FindItemsByName(string query) => Array.Empty<AssistantContextItem>();
+
+        public virtual bool CanClearCheckedItems => false;
+
+        public virtual void ClearCheckedItems() { }
     }
 }

@@ -3296,6 +3296,18 @@ namespace ToolkitGUI.ViewModels
                 .ToList();
         }
 
+        public bool CanClearCheckedItems => true;
+
+        public void ClearCheckedItems()
+        {
+            if (SelectedDrive == null)
+                return;
+
+            foreach (var attr in SelectedDrive.Attributes.Where(a => a.IsAssistantSelected))
+                attr.IsAssistantSelected = false;
+            NotifyAssistantContextChanged();
+        }
+
         public IReadOnlyList<AssistantContextItem> GetAllItems()
         {
             if (SelectedDrive == null)

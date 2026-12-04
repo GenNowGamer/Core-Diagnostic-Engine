@@ -14,6 +14,23 @@ The project mirrors the architecture of the proven MRI diagnostic platform while
 
 **Source repository:** [GenNowGamer/Core-Diagnostic-Engine](https://github.com/GenNowGamer/Core-Diagnostic-Engine) (private). Clone is source-only; run `App/Publish-ToolkitGUI.ps1` after clone and acquire large binaries per `Tools/PLACEHOLDER_ACQUISITION.md`.
 
+## Session Update (2026-12-04)
+
+- **Ask Assistant UX Polish (`App\ToolkitGUI\Controls\AssistantDrawerControl.xaml/.cs`, `App\ToolkitGUI\Models\Assistant\AssistantModels.cs`, `App\ToolkitGUI\Services\Assistant\AssistantEngine.cs`, `KnowledgeBaseService.cs`, `App\ToolkitGUI\Services\WorkOrderService.cs`, `ViewModels\*`, `Views\FileManagerView.xaml.cs`, `Views\ProcessAnalyzerCstResultDialog.xaml.cs`):**
+  - Wrapped long quick-prompt and follow-up chips with full-text tooltips, and stripped raw Markdown backticks from assistant/card text and Copy/Work Order export.
+  - Added contextual follow-up chips below analyzed items (`"Will it break anything?"`, `"How do I undo this?"`) and tool prompts below error/runbook cards.
+  - Upgraded the type-ahead suggestion popup with Up/Down/Tab/Enter/Esc keyboard navigation, plus drawer auto-focus, `Esc` to close, `Up`/`Down` query history recall, a header `Semantic Search` vs. `Keyword Mode` status badge, and a `Clear` link next to `Attached: N checked items` across checked-item providers.
+  - Added a one-click **Add to Work Order** card button (visible when an active Work Order is open) backed by `WorkOrderService.AppendTechnicianNote`.
+- **Ask Assistant Audit & Performance Hardening (`App\ToolkitGUI\Services\Assistant\AssistantEngine.cs`, `App\ToolkitGUI\Controls\AssistantDrawerControl.xaml.cs`, `App\ToolkitGUI\ViewModels\ManagerViewModels.cs`):**
+  - Shared `Lazy<T>` singleton instances of stateless services (`KnowledgeBaseService`, `StartupEntryAdvisor`, `ToolItemAdvisor`, `ErrorCodeAdvisor`, `SymptomRunbookAdvisor`) across all `AssistantEngine` instances so opening Ask Assistant across multiple views no longer loads duplicate ONNX sessions or KB copies.
+  - Moved `RefreshSearchModeIndicator()` to a background thread (`Task.Run`) and updated `StartupManagerViewModel.FindItemsByName` to reuse `ToStartupContextItem` / `ToServiceContextItem`.
+- **Startup Manager & Ask Assistant Accuracy Fixes (`Scripts\Workflows\StartupManager.ps1`, `App\ToolkitGUI\Services\Assistant\AssistantEngine.cs`, `StartupEntryAdvisor.cs`):**
+  - Excluded already-disabled `StartupEntry` and `ServiceEntry` items from whole-list `"safe-to-stop/disable"` recommendations and labeled explicitly checked disabled items `ALREADY DISABLED`.
+  - Fixed `New-StartupRow` in `Scripts\Workflows\StartupManager.ps1` to resolve `$AnalysisFilePath` instead of the synthetic display `$FilePath` before calling `Test-PostOpStartupSuspicious`, eliminating false-positive `IsHijackSuspicious` flags on Microsoft-signed `\SoftLanding\*` COM-handler scheduled tasks.
+- **Uninstall Manager Disabled-Button `?` Badge & FAQ (`App\ToolkitGUI\Views\UninstallManagerView.xaml`, `App\ToolkitGUI\Services\Assistant\TechnicianFaqCatalog.cs`):**
+  - Added a corner **`?`** hover badge and disabled-button tooltip on greyed-out `Uninstall` buttons (`HasUninstaller == False`), plus a matching Ask Assistant FAQ entry explaining parent suite uninstallers vs. orphaned ARP entries (`Force Remove`).
+- **Verification:** `dotnet build "App\ToolkitGUI\ToolkitGUI.csproj" -c Release --no-restore` (`0 Error(s)`); `Scripts\Tests\Test-ScheduledTasksAuditSuspicion.ps1` (**25/25** passing); `Scripts\Tests\Test-StartupManagerCoverage.ps1` (**70/70** passing).
+
 ## Session Update (2026-12-03)
 
 - **Ask Assistant Local ONNX Semantic Search & Multi-Source Indexing (`App\ToolkitGUI\Services\Assistant\WordPieceTokenizer.cs`, `LocalEmbeddingService.cs`, `KnowledgeBaseService.cs`, `App\CdeKbIndexer\`, `App\Build-AssistantKnowledgeBase.ps1`, `App\ToolkitGUI\ToolkitGUI.csproj`):**

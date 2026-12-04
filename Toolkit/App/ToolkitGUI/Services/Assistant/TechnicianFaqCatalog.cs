@@ -165,6 +165,12 @@ namespace ToolkitGUI.Services.Assistant
                 "Generate Work Order vs. Export Field Feedback Zip: what is the difference?",
                 "Generate Work Order starts a tracked client repair case (storing client info, notes, symptom guidance, and timeline, and generating a printable PDF report on close). Export Field Feedback Zip bundles an existing case's diagnostic artifacts, timeline, scrubbed work order JSON (no phone number), and logs into a local .zip under CDE\\Runtime\\Data\\exports\\ for field support/troubleshooting (no cloud upload).",
                 "work", "order", "generate", "export", "field", "feedback", "zip", "bundle", "case", "report", "support", "dashboard");
+
+            yield return Faq(
+                "Technician FAQ — Uninstall Manager",
+                "Why is the Uninstall button greyed out, and what is a parent uninstaller?",
+                "A greyed-out Uninstall button means the program's Add/Remove Programs registry entry has no UninstallString or QuietUninstallString — it does not mean Windows requires the app. This happens for two reasons: (1) Suite sub-components (such as NVIDIA CUDA modules, Visual Studio packages, or Adobe helpers) are managed by a parent uninstaller — look for the main suite entry in Uninstall Manager, Windows Settings > Installed apps, or the vendor's main installer/cleanup utility to remove them cleanly together. (2) Orphaned or broken entries from a partial uninstall have no uninstaller left; use Force Remove to clear the stale registry entry and optionally delete leftover folders.",
+                "uninstall", "greyed", "grayed", "disabled", "parent", "uninstaller", "cuda", "suite", "orphan", "force", "remove", "button");
         }
 
         private static KnowledgeArticle Faq(string chapter, string heading, string body, params string[] keywords)

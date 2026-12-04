@@ -104,6 +104,15 @@ namespace ToolkitGUI.Services.Assistant
             _embedder = embedder ?? new LocalEmbeddingService();
         }
 
+        public bool IsSemanticSearchActive
+        {
+            get
+            {
+                EnsureLoaded();
+                return _vectors.Count > 0 && _embedder.IsAvailable;
+            }
+        }
+
         public static string GetArticleKey(KnowledgeArticle article)
             => $"{article.Chapter}|{article.Heading}";
 

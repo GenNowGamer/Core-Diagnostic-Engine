@@ -112,7 +112,7 @@ namespace ToolkitGUI.Services.Assistant
             if (rule != null)
             {
                 var verdict = ParseVerdict(rule.Verdict);
-                return new AssistantResponseCard
+                return ApplyDisabledStatusIfNeeded(new AssistantResponseCard
                 {
                     Title = entry.Name,
                     Verdict = verdict,
@@ -121,11 +121,11 @@ namespace ToolkitGUI.Services.Assistant
                     Evidence = evidence,
                     Recommendation = rule.Recommendation,
                     SourceReference = $"Rule: {rule.Id}"
-                };
+                }, !entry.IsEnabled);
             }
 
             // 3. Live heuristic fallback for unknown entries
-            return EvaluateUnknownByHeuristics(
+            return ApplyDisabledStatusIfNeeded(EvaluateUnknownByHeuristics(
                 title: entry.Name,
                 filePath: entry.FilePath,
                 commandText: $"{entry.FilePath} {entry.OriginalData}",
@@ -133,7 +133,7 @@ namespace ToolkitGUI.Services.Assistant
                 signedBy: entry.SignedBy,
                 signatureStatus: entry.SignatureStatus,
                 riskLevel: entry.RiskLevel,
-                evidence: evidence);
+                evidence: evidence), !entry.IsEnabled);
         }
 
         public AssistantResponseCard EvaluateServiceEntry(ServiceEntry service, string? userQuery = null)
@@ -166,11 +166,13 @@ namespace ToolkitGUI.Services.Assistant
                 };
             }
 
+            bool isServiceDisabled = string.Equals(service.StartupType, "Disabled", StringComparison.OrdinalIgnoreCase);
+
             var rule = MatchRule(service.ServiceName, service.DisplayName, service.FilePath, service.Publisher);
             if (rule != null)
             {
                 var verdict = ParseVerdict(rule.Verdict);
-                return new AssistantResponseCard
+                return ApplyDisabledStatusIfNeeded(new AssistantResponseCard
                 {
                     Title = title,
                     Verdict = verdict,
@@ -179,10 +181,10 @@ namespace ToolkitGUI.Services.Assistant
                     Evidence = evidence,
                     Recommendation = rule.Recommendation,
                     SourceReference = $"Rule: {rule.Id}"
-                };
+                }, isServiceDisabled);
             }
 
-            return EvaluateUnknownByHeuristics(
+            return ApplyDisabledStatusIfNeeded(EvaluateUnknownByHeuristics(
                 title: title,
                 filePath: service.FilePath,
                 commandText: service.FilePath,
@@ -190,7 +192,24 @@ namespace ToolkitGUI.Services.Assistant
                 signedBy: service.SignedBy,
                 signatureStatus: service.SignatureStatus,
                 riskLevel: service.RiskLevel,
-                evidence: evidence);
+                evidence: evidence), isServiceDisabled);
+        }
+
+        private static AssistantResponseCard ApplyDisabledStatusIfNeeded(AssistantResponseCard card, bool isDisabled)
+        {
+            if (isDisabled && card.Verdict == AssistantVerdict.SafeToDisable)
+            {
+                bool hasDisabledStatus = card.Evidence.Any(e =>
+                    e.StartsWith("Status:", StringComparison.OrdinalIgnoreCase) &&
+                    e.Contains("disabled", StringComparison.OrdinalIgnoreCase));
+                if (!hasDisabledStatus)
+                    card.Evidence.Insert(0, "Status: Currently disabled");
+
+                card.VerdictLabel = "ALREADY DISABLED";
+                card.Recommendation = "Already disabled — no action needed unless you want to delete the entry.";
+            }
+
+            return card;
         }
 
         public AssistantResponseCard? EvaluateByName(string query, string? userQuery = null)

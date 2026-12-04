@@ -530,10 +530,11 @@ function New-StartupRow {
         $SupportsDelete = $false
     }
     $isRunOnce = $SourceGroup -match 'RunOnce'
-    $resolvedPath = $FilePath
+    $suspicionPath = if (-not [string]::IsNullOrWhiteSpace($AnalysisFilePath)) { $AnalysisFilePath } else { $FilePath }
+    $resolvedPath = $suspicionPath
     $targetExists = $false
-    if (-not [string]::IsNullOrWhiteSpace($FilePath)) {
-        $target = Resolve-StartupTarget -Command $FilePath
+    if (-not [string]::IsNullOrWhiteSpace($suspicionPath)) {
+        $target = Resolve-StartupTarget -Command $suspicionPath
         if ($target.ResolvedPath) { $resolvedPath = [string]$target.ResolvedPath }
         $targetExists = [bool]$target.Exists
     }
