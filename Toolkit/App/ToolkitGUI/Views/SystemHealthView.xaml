@@ -38,7 +38,7 @@
                                    FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,0"/>
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                        <Button Content="💬  Ask Assistant" Style="{StaticResource ActionButtonStyle}"
+                        <Button Content="💬  Ask Assistant" Style="{StaticResource AssistantButtonStyle}"
                                 Click="AskAssistant_Click" Padding="14,10" Margin="0,0,8,0"/>
                         <Button Content="Run Health Check" Style="{StaticResource ActionButtonStyle}"
                                 Command="{Binding RunHealthCheckCommand}" Padding="20,10"/>
@@ -52,15 +52,15 @@
                     <Button Content="Recommended" Command="{Binding SelectRecommendedCommand}"
                             Margin="0,0,8,6" Padding="12,6" Style="{StaticResource ActionButtonStyle}" FontSize="12"/>
                     <Button Content="Quick Vitals" Command="{Binding SelectQuickVitalsCommand}"
-                            Margin="0,0,8,6" Padding="12,6" Style="{StaticResource ActionButtonStyle}" FontSize="12"/>
+                            Margin="0,0,8,6" Padding="12,6" Style="{StaticResource SecondaryButtonStyle}" FontSize="12"/>
                     <Button Content="Deep System" Command="{Binding SelectDeepSystemCommand}"
-                            Margin="0,0,8,6" Padding="12,6" Style="{StaticResource ActionButtonStyle}" FontSize="12"/>
+                            Margin="0,0,8,6" Padding="12,6" Style="{StaticResource SecondaryButtonStyle}" FontSize="12"/>
                     <Button Content="Full Audit" Command="{Binding SelectFullAuditCommand}"
-                            Margin="0,0,8,6" Padding="12,6" Style="{StaticResource ActionButtonStyle}" FontSize="12"/>
+                            Margin="0,0,8,6" Padding="12,6" Style="{StaticResource SecondaryButtonStyle}" FontSize="12"/>
                     <Button Content="Select All" Command="{Binding SelectAllCommand}"
-                            Margin="0,0,8,6" Padding="12,6" Style="{StaticResource ActionButtonStyle}" FontSize="12"/>
+                            Margin="0,0,8,6" Padding="12,6" Style="{StaticResource SecondaryButtonStyle}" FontSize="12"/>
                     <Button Content="Clear All" Command="{Binding ClearAllCommand}"
-                            Margin="0,0,8,6" Padding="12,6" Style="{StaticResource ActionButtonStyle}" FontSize="12"/>
+                            Margin="0,0,8,6" Padding="12,6" Style="{StaticResource SecondaryButtonStyle}" FontSize="12"/>
                     <TextBlock Text="{Binding EstimatedMinutesDisplay}" VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold"
                                Foreground="{DynamicResource AccentBlueBrush}" Margin="0,0,0,6"/>
                 </controls:ResponsiveToolbar>

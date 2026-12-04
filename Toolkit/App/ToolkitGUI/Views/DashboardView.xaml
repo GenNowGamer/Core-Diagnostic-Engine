@@ -24,7 +24,7 @@
                                FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,0"/>
                 </StackPanel>
                 <Button x:Name="AskAssistantButton" Content="💬  Ask Assistant"
-                        Style="{StaticResource ActionButtonStyle}"
+                        Style="{StaticResource AssistantButtonStyle}"
                         HorizontalAlignment="Right" VerticalAlignment="Center"
                         Click="AskAssistant_Click" Padding="14,8"/>
             </Grid>
@@ -115,14 +115,14 @@
                                         Width="90"
                                         Height="34"
                                         Margin="0,0,12,0"
-                                        Style="{StaticResource ActionButtonStyle}"
+                                        Style="{StaticResource SecondaryButtonStyle}"
                                         ToolTip="Save changes to the active work order's client details and notes."
                                         Click="SaveWorkOrder_Click"
                                         IsEnabled="False"/>
                                 <Button x:Name="CloseWorkOrderButton"
                                         Content="Close Work Order"
                                         Height="34"
-                                        Style="{StaticResource ActionButtonStyle}"
+                                        Style="{StaticResource SecondaryButtonStyle}"
                                         ToolTip="Close the active work order and generate the final printable PDF report in WorkOrders\."
                                         Click="CloseWorkOrder_Click"
                                         IsEnabled="False"/>
@@ -171,7 +171,7 @@
                                     MinWidth="120"
                                     Margin="0,12,0,0"
                                     HorizontalAlignment="Left"
-                                    Style="{StaticResource ActionButtonStyle}"
+                                    Style="{StaticResource SecondaryButtonStyle}"
                                     ToolTip="Remove saved case JSON files from Recent work orders (closed-case PDF reports in WorkOrders\ are kept)."
                                     Click="ClearRecentWorkOrders_Click"/>
                         </StackPanel>

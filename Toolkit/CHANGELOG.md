@@ -16,6 +16,10 @@ The project mirrors the architecture of the proven MRI diagnostic platform while
 
 ## Session Update (2026-12-04)
 
+- **Global UI Visual Upgrade (`App\ToolkitGUI\App.xaml`, `Services\ThemeService.cs`, `MainWindow.xaml`, `Views\DashboardView.xaml/.cs`, `Views\SystemHealthView.xaml`):**
+  - Elevated Dark Theme visual depth without moving any UI elements: deepened canvas (`#0D1118`), elevated cards (`#171F2B`) with `DropShadowEffect` and crisp steel-blue borders (`#2C3B50`), blue-gradient primary `ActionButtonStyle`, new `SecondaryButtonStyle` and `AssistantButtonStyle` for clear button hierarchy, rounded dark-slate `CheckBox` with vector checkmark, recessed focus-highlighted `TextBox`, and rounded `ProgressBar` with native `PART_GlowRect` indeterminate sweep animation.
+  - Polished the shell telemetry bar (`EnvironmentMode` bordered pill and `SMART` status badge), `DashboardView` symptom chips and secondary work-order buttons, and `SystemHealthView` preset hierarchy.
+  - **Verification:** `dotnet build "App\ToolkitGUI\ToolkitGUI.csproj" -c Release --no-restore` (`0 Error(s)`); `dotnet test "App\ToolkitGUI.Tests\ToolkitGUI.Tests.csproj" --no-restore` (**133/133** passing); published via `App\Publish-ToolkitGUI.ps1`.
 - **Repository Root Cleanup & AAA Checklist Sync (`AAA_Quality_Checklist.md`):**
   - Removed obsolete May 2026 phase/manifest docs (`PHASE_1_2_COMPLETION_SUMMARY.md`, `PHASE_3_BOOT_ARCHITECTURE.md`, `CDE_BOOT_FILES_MANIFEST.md`, `CDE_Folder_Structure_Map.md`) and one-off scratch scripts/logs (`do_update.ps1`, `update_script.ps1`, `script_output.txt`) from the `Toolkit\` root.
   - Updated `AAA_Quality_Checklist.md` to `v1.0.21` (`beta`) as of `2026-12-04`, recording completed milestones across `v1.0.15`–`v1.0.21` (Ask Assistant offline BM25/ONNX + optional Gemini Cloud AI, CST Win10/Win11 known-good baselines, Storage Recovery `.cdemap` imaging, Startup Manager Scheduled Tasks tab & FP/WinPE fixes, File Manager progress window, and Dark Theme default).

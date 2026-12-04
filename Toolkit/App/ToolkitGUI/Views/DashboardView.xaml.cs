@@ -345,28 +345,30 @@ namespace ToolkitGUI.Views
 
         private static void ApplySymptomButtonStyle(Button button, bool selected, bool suggested)
         {
-            if (Application.Current?.TryFindResource("ActionButtonStyle") is Style actionStyle)
-                button.Style = actionStyle;
+            var styleKey = selected || suggested ? "ActionButtonStyle" : "SecondaryButtonStyle";
+            if (Application.Current?.TryFindResource(styleKey) is Style targetStyle)
+                button.Style = targetStyle;
 
             if (selected)
             {
                 button.Background = new SolidColorBrush(Color.FromRgb(0x1E, 0x4D, 0x80));
                 button.Foreground = Brushes.White;
-                button.BorderBrush = new SolidColorBrush(Color.FromRgb(0x1E, 0x4D, 0x80));
+                button.BorderBrush = new SolidColorBrush(Color.FromRgb(0x3B, 0x9E, 0xDF));
+                button.FontWeight = FontWeights.SemiBold;
             }
             else if (suggested)
             {
                 button.Background = FindThemeBrush("AccentBlueBrush");
                 button.Foreground = Brushes.White;
-                button.BorderBrush = FindThemeBrush("AccentBlueBrush");
+                button.BorderBrush = new SolidColorBrush(Color.FromRgb(0x5C, 0xB6, 0xFF));
                 button.FontWeight = FontWeights.SemiBold;
             }
             else
             {
-                button.Background = FindThemeBrush("BackgroundMidBrush");
+                button.Background = FindThemeBrush("BackgroundLightBrush");
                 button.Foreground = FindThemeBrush("TextPrimaryBrush");
                 button.BorderBrush = FindThemeBrush("BorderBrush");
-                button.FontWeight = FontWeights.Normal;
+                button.FontWeight = FontWeights.SemiBold;
             }
 
             button.BorderThickness = suggested && !selected ? new Thickness(2) : new Thickness(1);

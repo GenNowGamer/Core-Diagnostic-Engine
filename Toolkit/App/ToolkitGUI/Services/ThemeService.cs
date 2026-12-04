@@ -56,16 +56,16 @@ namespace ToolkitGUI.Services
 
         private static readonly IReadOnlyDictionary<string, Color> DarkPalette = new Dictionary<string, Color>(StringComparer.Ordinal)
         {
-            ["BackgroundDarkBrush"] = Color.FromRgb(0x11, 0x16, 0x1E),
-            ["BackgroundMidBrush"] = Color.FromRgb(0x1A, 0x22, 0x2D),
-            ["BackgroundLightBrush"] = Color.FromRgb(0x24, 0x2E, 0x3D),
+            ["BackgroundDarkBrush"] = Color.FromRgb(0x0D, 0x11, 0x18),
+            ["BackgroundMidBrush"] = Color.FromRgb(0x17, 0x1F, 0x2B),
+            ["BackgroundLightBrush"] = Color.FromRgb(0x21, 0x2B, 0x3B),
             ["AccentBlueBrush"] = Color.FromRgb(0x38, 0x98, 0xEC),
             ["AccentGreenBrush"] = Color.FromRgb(0x2E, 0xA0, 0x43),
             ["AccentRedBrush"] = Color.FromRgb(0xE5, 0x53, 0x4B),
             ["AccentYellowBrush"] = Color.FromRgb(0xD2, 0x99, 0x22),
             ["TextPrimaryBrush"] = Color.FromRgb(0xE6, 0xED, 0xF5),
             ["TextSecondaryBrush"] = Color.FromRgb(0x9F, 0xB0, 0xC4),
-            ["BorderBrush"] = Color.FromRgb(0x31, 0x3E, 0x50),
+            ["BorderBrush"] = Color.FromRgb(0x2C, 0x3B, 0x50),
             ["ActionButtonHoverBrush"] = Color.FromRgb(0x2A, 0x82, 0xD2),
             ["ActionButtonDisabledBgBrush"] = Color.FromRgb(0x2D, 0x37, 0x46),
 
@@ -74,7 +74,7 @@ namespace ToolkitGUI.Services
             ["SurfaceGridRowBrush"] = Color.FromRgb(0x1A, 0x22, 0x2D),
             ["SurfaceGridAltRowBrush"] = Color.FromRgb(0x20, 0x29, 0x36),
             ["SurfaceGridSelectedBrush"] = Color.FromRgb(0x22, 0x3A, 0x58),
-            ["SurfaceHoverBrush"] = Color.FromRgb(0x28, 0x33, 0x44),
+            ["SurfaceHoverBrush"] = Color.FromRgb(0x26, 0x33, 0x47),
             ["SurfaceWarningBrush"] = Color.FromRgb(0x3A, 0x2B, 0x16),
             ["SurfaceDangerRowBrush"] = Color.FromRgb(0x3D, 0x1F, 0x24),
             ["SurfaceSuccessRowBrush"] = Color.FromRgb(0x17, 0x2E, 0x20),
