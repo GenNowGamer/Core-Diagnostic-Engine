@@ -16,6 +16,14 @@ The project mirrors the architecture of the proven MRI diagnostic platform while
 
 ## Session Update (2026-12-04)
 
+- **Ask Assistant UI-Grounding & Anti-Hallucination Hardening (`App\ToolkitGUI\Services\Assistant\GeminiCloudClient.cs`, `AssistantEngine.cs`, `Models\Assistant\AssistantModels.cs`):**
+  - Strengthened Gemini `SystemInstructionText` with explicit UI-grounding rules (never invent CDE UI elements, admit uncertainty when UI layout is not provided, treat internal advisor verdicts as advisory guidance rather than assumed table badges, and never expose raw internal prompt tags) and lowered `temperature` from `0.3` to `0.15`.
+  - Added optional `IAssistantContextProvider.UiSummary` injected into `BuildCloudContext` as `Active View UI:` and formatted checked-item advisor verdicts as `Internal Advisor Verdict: ...` instead of bracketed `[CAUTION]` tags.
+- **Uninstall Manager Selected Program Information Bar (`App\ToolkitGUI\Views\UninstallManagerView.xaml`, `App\ToolkitGUI\ViewModels\ManagerViewModels.cs`):**
+  - Added a bottom Information Bar in Uninstall Manager (without adding a verdict column to the program list) displaying the selected program's color-coded safety evaluation badge (`ToolItemAdvisor.EvaluateInstalledProgram`), metadata, description/summary, removal recommendation, and install path / uninstaller method.
+  - Implemented `UninstallManagerViewModel.UiSummary` and `Selected` item metadata so Ask Assistant accurately reflects the Uninstall Manager layout and selected row.
+  - **Verification:** `dotnet build "App\ToolkitGUI\ToolkitGUI.csproj" -c Debug --no-restore` (`0 Error(s)`).
+
 - **Uninstall Manager Progress Dialog & ARP Settle Polling (`Scripts\Workflows\UninstallManager.ps1`, `App\ToolkitGUI\Views\UninstallProgressDialog.xaml/.cs`, `App\ToolkitGUI\ViewModels\ManagerViewModels.cs`):**
   - Added `Wait-UninstallArpKeyRemoval` / `-Action WaitArpRemoval` (up to 12s settle polling at 500ms intervals) so stub/child uninstallers finish removing their ARP key before leftover inspection runs.
   - Wrapped `UninstallAsync` in a themed modal `UninstallProgressDialog` displaying live step-by-step progress (vendor uninstaller, background cleanup wait, leftover check, leftover folder removal, and list refresh), parsed clean error messages from JSON payloads instead of dumping raw JSON, and removed redundant `OK`-only leftover popups when no safe folders matched.

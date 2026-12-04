@@ -18,6 +18,7 @@ using Newtonsoft.Json;
 using ToolkitGUI.Models;
 using ToolkitGUI.Models.Assistant;
 using ToolkitGUI.Services;
+using ToolkitGUI.Services.Assistant;
 using ToolkitGUI.Views;
 
 namespace ToolkitGUI.ViewModels
@@ -2164,10 +2165,14 @@ namespace ToolkitGUI.ViewModels
 
     public class UninstallManagerViewModel : INotifyPropertyChanged, IAssistantContextProvider
     {
+        private static readonly ToolItemAdvisor SharedAdvisor = new();
+
         private bool _isLoading;
         private bool _isMutating;
         private string _statusText = "Ready";
         private string _filterText = string.Empty;
+        private InstalledProgram? _selectedProgram;
+        private AssistantResponseCard? _selectedProgramEvaluation;
 
         public ObservableCollection<InstalledProgram> Programs { get; } = new();
         public ObservableCollection<InstalledProgram> FilteredPrograms { get; } = new();
@@ -2190,6 +2195,87 @@ namespace ToolkitGUI.ViewModels
             get => _filterText;
             set { _filterText = value; OnPropertyChanged(); ApplyFilter(); }
         }
+
+        public InstalledProgram? SelectedProgram
+        {
+            get => _selectedProgram;
+            set
+            {
+                if (ReferenceEquals(_selectedProgram, value)) return;
+                _selectedProgram = value;
+                _selectedProgramEvaluation = value != null
+                    ? SharedAdvisor.EvaluateInstalledProgram(ToAssistantContextItem(value))
+                    : null;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(HasSelectedProgram));
+                OnPropertyChanged(nameof(SelectedProgramVerdictLabel));
+                OnPropertyChanged(nameof(SelectedProgramVerdictKey));
+                OnPropertyChanged(nameof(SelectedProgramSummary));
+                OnPropertyChanged(nameof(SelectedProgramRecommendation));
+                OnPropertyChanged(nameof(SelectedProgramMetaLine));
+                OnPropertyChanged(nameof(SelectedProgramInstallInfo));
+                OnPropertyChanged(nameof(HasSelectedProgramInstallInfo));
+            }
+        }
+
+        public bool HasSelectedProgram => _selectedProgram != null;
+
+        public string SelectedProgramVerdictLabel =>
+            _selectedProgramEvaluation?.HasVerdict == true
+                ? _selectedProgramEvaluation.VerdictLabel
+                : string.Empty;
+
+        public string SelectedProgramVerdictKey =>
+            _selectedProgramEvaluation?.Verdict.ToString() ?? nameof(AssistantVerdict.None);
+
+        public string SelectedProgramSummary =>
+            _selectedProgramEvaluation?.Summary ?? string.Empty;
+
+        public string SelectedProgramRecommendation =>
+            _selectedProgramEvaluation?.Recommendation ?? string.Empty;
+
+        public string SelectedProgramMetaLine
+        {
+            get
+            {
+                if (_selectedProgram == null) return string.Empty;
+                var parts = new List<string>();
+                if (!string.IsNullOrWhiteSpace(_selectedProgram.Publisher))
+                    parts.Add(_selectedProgram.Publisher);
+                if (!string.IsNullOrWhiteSpace(_selectedProgram.Version))
+                    parts.Add($"v{_selectedProgram.Version}");
+                if (!string.IsNullOrWhiteSpace(_selectedProgram.Arch))
+                    parts.Add(_selectedProgram.Arch);
+                if (!string.IsNullOrWhiteSpace(_selectedProgram.SizeDisplay))
+                    parts.Add(_selectedProgram.SizeDisplay);
+                return string.Join(" · ", parts);
+            }
+        }
+
+        public string SelectedProgramInstallInfo
+        {
+            get
+            {
+                if (_selectedProgram == null) return string.Empty;
+                var parts = new List<string>();
+                if (!string.IsNullOrWhiteSpace(_selectedProgram.InstallLocation))
+                    parts.Add($"Install Path: {_selectedProgram.InstallLocation}");
+                if (_selectedProgram.HasUninstaller)
+                {
+                    var method = string.IsNullOrWhiteSpace(_selectedProgram.UninstallMethod)
+                        ? "Registered uninstaller"
+                        : _selectedProgram.UninstallMethod;
+                    parts.Add($"Uninstaller: {method}");
+                }
+                else
+                {
+                    parts.Add("No uninstaller registered (parent suite or orphaned ARP entry)");
+                }
+                return string.Join("  |  ", parts);
+            }
+        }
+
+        public bool HasSelectedProgramInstallInfo => !string.IsNullOrWhiteSpace(SelectedProgramInstallInfo);
 
         private static string ScriptPath => WorkflowViewModelBase.GetScriptPath("UninstallManager.ps1");
         private static string QuotedScriptPath => PowerShellArgumentHelper.QuoteForScriptParameter(ScriptPath);
@@ -2776,6 +2862,9 @@ namespace ToolkitGUI.ViewModels
                     || (!string.IsNullOrEmpty(p.Publisher) && p.Publisher.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0))
                     FilteredPrograms.Add(p);
             }
+
+            if (_selectedProgram != null && !FilteredPrograms.Contains(_selectedProgram))
+                SelectedProgram = null;
         }
 
         public event PropertyChangedEventHandler? PropertyChanged;
@@ -2786,6 +2875,10 @@ namespace ToolkitGUI.ViewModels
 
         public string ToolId => "UninstallManager";
         public string ToolDisplayName => "Uninstall Manager";
+        public string? UiSummary =>
+            "Table columns: Checkbox, Name, Publisher, Version, Install Date, Size, Arch, Actions (Uninstall, Force Remove). " +
+            "No verdict or status column in the table. Selecting a program row displays a bottom Information Bar with its safety evaluation badge, summary, recommendation, and install/uninstaller details. " +
+            "Top toolbar has Search, Refresh, and Ask Assistant.";
 
         public IReadOnlyList<string> QuickPrompts { get; } = new[]
         {
@@ -2847,7 +2940,8 @@ namespace ToolkitGUI.ViewModels
                 ["Name"] = p.Name,
                 ["Publisher"] = p.Publisher,
                 ["Version"] = p.Version,
-                ["InstallDate"] = p.InstallDate
+                ["InstallDate"] = p.InstallDate,
+                ["Selected"] = ReferenceEquals(p, SelectedProgram) ? "Yes" : "No"
             }
         };
     }

@@ -50,15 +50,22 @@
             </controls:ResponsiveToolbar>
         </Border>
 
-        <!-- Programs Grid + Collapsible Assistant Drawer -->
+        <!-- Programs Grid + Bottom Information Bar + Collapsible Assistant Drawer -->
         <Grid Grid.Row="2">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
 
-        <DataGrid Grid.Column="0"
+            <Grid Grid.Column="0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+        <DataGrid Grid.Row="0"
                   ItemsSource="{Binding FilteredPrograms}"
+                  SelectedItem="{Binding SelectedProgram, Mode=TwoWay}"
                   AutoGenerateColumns="False"
                   IsReadOnly="True"
                   SelectionMode="Single"
@@ -170,7 +177,7 @@
         </DataGrid>
 
         <!-- Loading overlay -->
-        <Border Grid.Column="0" Background="{DynamicResource LoadingOverlayBrush}"
+        <Border Grid.Row="0" Background="{DynamicResource LoadingOverlayBrush}"
                 Visibility="{Binding IsLoading, Converter={StaticResource BoolToVis}}">
             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                 <TextBlock Text="Loading programs..." FontSize="16" FontWeight="SemiBold"
@@ -179,6 +186,100 @@
                              Foreground="{DynamicResource AccentBlueBrush}" BorderThickness="0"/>
             </StackPanel>
         </Border>
+
+        <!-- Selected Program Information Bar -->
+        <Border Grid.Row="1"
+                Background="{DynamicResource BackgroundMidBrush}"
+                BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="0,1,0,0"
+                Padding="16,10">
+            <Grid>
+                <!-- Empty state -->
+                <TextBlock Text="Select a program row to view its safety evaluation, description, and removal recommendation."
+                           FontSize="12"
+                           Foreground="{DynamicResource TextSecondaryBrush}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Visibility" Value="Visible"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasSelectedProgram}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+
+                <!-- Selected program details -->
+                <StackPanel>
+                    <StackPanel.Style>
+                        <Style TargetType="StackPanel">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasSelectedProgram}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </StackPanel.Style>
+
+                    <WrapPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,4">
+                        <Border CornerRadius="4" Padding="7,2" Margin="0,0,8,0" VerticalAlignment="Center">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="Background" Value="{DynamicResource AccentBlueBrush}"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SelectedProgramVerdictKey}" Value="None">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding SelectedProgramVerdictKey}" Value="Caution">
+                                            <Setter Property="Background" Value="{DynamicResource AccentYellowBrush}"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding SelectedProgramVerdictKey}" Value="Suspicious">
+                                            <Setter Property="Background" Value="{DynamicResource AccentRedBrush}"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding SelectedProgramVerdictKey}" Value="SafeToDisable">
+                                            <Setter Property="Background" Value="{DynamicResource AccentGreenBrush}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <TextBlock Text="{Binding SelectedProgramVerdictLabel}"
+                                       FontSize="10" FontWeight="Bold" Foreground="White"/>
+                        </Border>
+
+                        <TextBlock Text="{Binding SelectedProgram.Name}"
+                                   FontSize="13" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}"
+                                   VerticalAlignment="Center" Margin="0,0,10,0"/>
+
+                        <TextBlock Text="{Binding SelectedProgramMetaLine}"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                   VerticalAlignment="Center"/>
+                    </WrapPanel>
+
+                    <TextBlock Text="{Binding SelectedProgramSummary}"
+                               FontSize="12"
+                               Foreground="{DynamicResource TextPrimaryBrush}"
+                               TextWrapping="Wrap"
+                               Margin="0,0,0,3"/>
+
+                    <TextBlock FontSize="12" TextWrapping="Wrap" Margin="0,0,0,3">
+                        <Run Text="Recommendation: " FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                        <Run Text="{Binding SelectedProgramRecommendation, Mode=OneWay}" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                    </TextBlock>
+
+                    <TextBlock Text="{Binding SelectedProgramInstallInfo}"
+                               FontSize="11"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
+                               TextTrimming="CharacterEllipsis"
+                               ToolTip="{Binding SelectedProgramInstallInfo}"
+                               Visibility="{Binding HasSelectedProgramInstallInfo, Converter={StaticResource BoolToVis}}"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+            </Grid>
 
         <controls:AssistantDrawerControl x:Name="AssistantDrawer"
                                          Grid.Column="1"

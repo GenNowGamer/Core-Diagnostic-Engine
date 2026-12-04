@@ -138,7 +138,11 @@ namespace ToolkitGUI.Services.Assistant
         {
             var sb = new StringBuilder();
             if (provider != null)
+            {
                 sb.AppendLine($"Active CDE Tool: {provider.ToolDisplayName} ({provider.ToolId})");
+                if (!string.IsNullOrWhiteSpace(provider.UiSummary))
+                    sb.AppendLine($"Active View UI: {provider.UiSummary}");
+            }
 
             var checkedItems = provider?.GetCheckedItems() ?? Array.Empty<AssistantContextItem>();
             if (checkedItems.Count > 0)
@@ -233,8 +237,10 @@ namespace ToolkitGUI.Services.Assistant
 
             if (card != null)
             {
-                var verdict = card.HasVerdict ? $" [{card.VerdictLabel}]" : statusTag;
-                sb.AppendLine($"- {card.Title}{verdict}{selTag}: {card.Summary}");
+                if (card.HasVerdict)
+                    sb.AppendLine($"- {card.Title}{selTag} — Internal Advisor Verdict: {card.VerdictLabel} — {card.Summary}");
+                else
+                    sb.AppendLine($"- {card.Title}{statusTag}{selTag}: {card.Summary}");
             }
             else
             {

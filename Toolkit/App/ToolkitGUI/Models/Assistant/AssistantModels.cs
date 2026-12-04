@@ -33,6 +33,7 @@ namespace ToolkitGUI.Models.Assistant
     {
         string ToolId { get; }
         string ToolDisplayName { get; }
+        string? UiSummary => null;
         IReadOnlyList<string> QuickPrompts { get; }
         IReadOnlyList<AssistantContextItem> GetCheckedItems();
         IReadOnlyList<AssistantContextItem> GetAllItems() => Array.Empty<AssistantContextItem>();
