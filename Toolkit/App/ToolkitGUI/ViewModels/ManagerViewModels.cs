@@ -18,6 +18,7 @@ using Newtonsoft.Json;
 using ToolkitGUI.Models;
 using ToolkitGUI.Models.Assistant;
 using ToolkitGUI.Services;
+using ToolkitGUI.Views;
 
 namespace ToolkitGUI.ViewModels
 {
@@ -2262,32 +2263,226 @@ namespace ToolkitGUI.ViewModels
             IsLoading = true;
             try
             {
-                StatusText = $"Uninstalling {p.Name} ({methodHint})...";
-                var uninstallArgs = BuildUninstallArgs(p, "Uninstall", preferQuiet: true, removeInstallFolder: false);
-                var result = await PowerShellService.ExecuteAsync($"& {QuotedScriptPath} {uninstallArgs}");
-                if (!result.Success)
+                var steps = new[]
                 {
-                    StatusText = $"Uninstall failed: {FormatExecError(result)}";
-                    await PromptLeftoverCleanupAsync(p, afterFailedUninstall: true);
-                    await LoadAsync();
-                    return;
-                }
+                    "Run vendor uninstaller",
+                    "Wait for background cleanup",
+                    "Check for leftover files & registry entries",
+                    "Remove leftover folders",
+                    "Refresh installed programs list"
+                };
 
-                var action = TryParseUninstallActionResult(result.Output);
-                if (action != null && (!action.Success || action.ExitCode != 0))
+                var finalStatus = $"Uninstaller finished: {p.Name}";
+                var progressDialog = new UninstallProgressDialog(
+                    p.Name,
+                    methodHint,
+                    steps,
+                    async dialog =>
+                    {
+                        var afterFailedUninstall = false;
+
+                        // Step 0: Run vendor uninstaller
+                        dialog.SetStepRunning(0, $"Launching {methodHint}...");
+                        StatusText = $"Uninstalling {p.Name} ({methodHint})...";
+                        var uninstallArgs = BuildUninstallArgs(p, "Uninstall", preferQuiet: true, removeInstallFolder: false);
+                        var result = await PowerShellService.ExecuteAsync($"& {QuotedScriptPath} {uninstallArgs}");
+                        var action = TryParseUninstallActionResult(result.Output);
+
+                        if (!result.Success || (action != null && (!action.Success || action.ExitCode != 0)))
+                        {
+                            afterFailedUninstall = true;
+                            if (action != null)
+                            {
+                                finalStatus = !string.IsNullOrWhiteSpace(action.Message)
+                                    ? action.Message
+                                    : $"Uninstall failed or was cancelled for {p.Name} (exit code {action.ExitCode})";
+                            }
+                            else
+                            {
+                                finalStatus = $"Uninstall failed: {FormatExecError(result)}";
+                            }
+                            dialog.SetStepFailed(0, finalStatus);
+                            dialog.SetStepSkipped(1, "Skipped because uninstaller did not complete cleanly");
+                        }
+                        else
+                        {
+                            finalStatus = action?.Message ?? $"Uninstaller finished: {p.Name}";
+                            dialog.SetStepCompleted(0, finalStatus);
+
+                            // Step 1: Wait for ARP key removal (handles stub/child uninstallers)
+                            dialog.SetStepRunning(1, "Waiting for background cleanup to remove ARP entry...");
+                            var waitArgs = $"-Action WaitArpRemoval -UninstallKey '{EscapePs(p.UninstallKey)}' -TimeoutSeconds 12";
+                            var (waitJson, _) = await PowerShellService.QueryAsync($"& {QuotedScriptPath} {waitArgs}");
+                            var waitObj = ExtractJsonObject(waitJson ?? string.Empty);
+                            var arpRemoved = true;
+                            var waitedMs = 0;
+                            if (!string.IsNullOrWhiteSpace(waitObj))
+                            {
+                                try
+                                {
+                                    var parsedWait = Newtonsoft.Json.Linq.JObject.Parse(waitObj);
+                                    arpRemoved = parsedWait.Value<bool?>("ArpKeyRemoved") ?? true;
+                                    waitedMs = parsedWait.Value<int?>("WaitedMs") ?? 0;
+                                }
+                                catch { }
+                            }
+
+                            if (arpRemoved)
+                            {
+                                var waitDetail = waitedMs > 0
+                                    ? $"ARP registry entry removed ({waitedMs / 1000.0:0.1}s settle)"
+                                    : "ARP registry entry already removed";
+                                dialog.SetStepCompleted(1, waitDetail);
+                            }
+                            else
+                            {
+                                dialog.SetStepWarning(1, "ARP key still present after 12s settle window");
+                            }
+                        }
+
+                        // Step 2: Inspect leftovers
+                        dialog.SetStepRunning(2, "Scanning ARP key and safe program folders...");
+                        var inspectArgs =
+                            $"-Action InspectLeftovers -UninstallKey '{EscapePs(p.UninstallKey)}' "
+                            + $"-InstallLocation '{EscapePs(p.InstallLocation)}' "
+                            + $"-DisplayName '{EscapePs(p.Name)}' "
+                            + $"-Publisher '{EscapePs(p.Publisher)}'";
+                        var (json, err) = await PowerShellService.QueryAsync($"& {QuotedScriptPath} {inspectArgs}");
+                        var report = (!string.IsNullOrEmpty(err) && string.IsNullOrWhiteSpace(json))
+                            ? null
+                            : TryParseLeftoverReport(json);
+
+                        if (report == null)
+                        {
+                            dialog.SetStepWarning(2, string.IsNullOrEmpty(err) ? "Leftover check returned no data" : $"Leftover check failed: {err}");
+                            dialog.SetStepSkipped(3, "No leftover folders to remove");
+                        }
+                        else
+                        {
+                            var folders = (report.LeftoverFolders ?? new List<UninstallLeftoverFolder>())
+                                .Where(f => f != null && !string.IsNullOrWhiteSpace(f.Path) && f.Safe)
+                                .Where(f => Directory.Exists(f.Path))
+                                .GroupBy(f => f.Path, StringComparer.OrdinalIgnoreCase)
+                                .Select(g => g.First())
+                                .ToList();
+
+                            if (!report.ArpKeyStillPresent && folders.Count == 0)
+                            {
+                                dialog.SetStepCompleted(2, "No ARP key or leftover folders detected");
+                                dialog.SetStepSkipped(3, "No leftover folders to remove");
+                                finalStatus = afterFailedUninstall
+                                    ? $"{finalStatus} No ARP key or leftover folders found."
+                                    : $"Clean uninstall verified for {p.Name} (no ARP key / leftover folders detected).";
+                            }
+                            else if (folders.Count == 0)
+                            {
+                                if (afterFailedUninstall)
+                                {
+                                    dialog.SetStepWarning(2, "ARP uninstall key is still present; no safe leftover folders matched");
+                                    dialog.SetStepSkipped(3, "No leftover folders to remove");
+                                }
+                                else
+                                {
+                                    dialog.SetStepWarning(2, "ARP key still present — background cleanup may still be finishing");
+                                    dialog.SetStepSkipped(3, "No leftover folders to remove");
+                                    finalStatus = $"Uninstaller finished for {p.Name}. If the entry still appears after refresh, click Refresh or use Force Remove.";
+                                }
+                            }
+                            else
+                            {
+                                dialog.SetStepWarning(2, $"Found {folders.Count} possible leftover folder(s)");
+
+                                var sb = new StringBuilder();
+                                if (afterFailedUninstall)
+                                    sb.AppendLine("Uninstall did not complete cleanly. Leftover check:");
+                                else
+                                    sb.AppendLine("Leftover check:");
+                                sb.AppendLine(report.ArpKeyStillPresent
+                                    ? "• ARP uninstall key is still present"
+                                    : "• ARP uninstall key is gone");
+                                sb.AppendLine("• Possible leftover folders:");
+                                foreach (var folder in folders.Take(8))
+                                    sb.AppendLine("  - " + folder.Path + " (" + folder.Reason + ")");
+                                if (folders.Count > 8)
+                                    sb.AppendLine($"  … and {folders.Count - 8} more");
+                                sb.AppendLine();
+                                sb.AppendLine("Delete these leftover folders now?");
+                                sb.AppendLine("Only paths under Program Files / Program Files (x86) / ProgramData are eligible.");
+
+                                var choice = MessageBox.Show(
+                                    dialog,
+                                    sb.ToString(),
+                                    "Uninstall Manager — remove leftovers?",
+                                    MessageBoxButton.YesNo,
+                                    MessageBoxImage.Question,
+                                    MessageBoxResult.No);
+
+                                if (choice != MessageBoxResult.Yes)
+                                {
+                                    dialog.SetStepSkipped(3, $"Skipped by user ({folders.Count} folder(s) kept)");
+                                    finalStatus = $"{finalStatus} Leftovers left on disk ({folders.Count} folder(s)).";
+                                }
+                                else
+                                {
+                                    dialog.SetStepRunning(3, $"Removing {folders.Count} leftover folder(s)...");
+                                    var folderPathsJson = JsonConvert.SerializeObject(folders.Select(f => f.Path).ToList());
+                                    var removeArgs = $"-Action RemoveFolder -FolderPathsJson '{EscapePs(folderPathsJson)}'";
+                                    var removeResult = await PowerShellService.ExecuteAsync($"& {QuotedScriptPath} {removeArgs}");
+                                    var batchJson = ExtractJsonObject(removeResult.Output ?? string.Empty);
+                                    var handledBatch = false;
+                                    if (!string.IsNullOrWhiteSpace(batchJson))
+                                    {
+                                        try
+                                        {
+                                            var summary = Newtonsoft.Json.Linq.JObject.Parse(batchJson);
+                                            var removedCount = summary.Value<int?>("RemovedCount") ?? 0;
+                                            var failedCount = summary.Value<int?>("FailedCount") ?? 0;
+                                            var msg = failedCount == 0
+                                                ? $"Removed {removedCount} leftover folder(s)."
+                                                : $"Removed {removedCount} leftover folder(s); {failedCount} failed.";
+                                            if (failedCount == 0) dialog.SetStepCompleted(3, msg);
+                                            else dialog.SetStepWarning(3, msg);
+                                            finalStatus = $"{finalStatus} {msg}";
+                                            handledBatch = true;
+                                        }
+                                        catch { }
+                                    }
+
+                                    if (!handledBatch)
+                                    {
+                                        if (removeResult.Success)
+                                        {
+                                            var msg = $"Removed {folders.Count} leftover folder(s).";
+                                            dialog.SetStepCompleted(3, msg);
+                                            finalStatus = $"{finalStatus} {msg}";
+                                        }
+                                        else
+                                        {
+                                            var errMsg = $"Leftover removal failed: {FormatExecError(removeResult)}";
+                                            dialog.SetStepFailed(3, errMsg);
+                                            finalStatus = $"{finalStatus} {errMsg}";
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Step 4: Refresh program list
+                        dialog.SetStepRunning(4, "Reloading installed programs...");
+                        await LoadAsync();
+                        dialog.SetStepCompleted(4, $"Loaded {Programs.Count} installed programs");
+
+                        StatusText = finalStatus;
+                        dialog.MarkFinished(finalStatus, isError: afterFailedUninstall);
+                    });
+
+                var owner = System.Windows.Application.Current?.MainWindow;
+                if (owner != null && owner.IsLoaded)
                 {
-                    StatusText = !string.IsNullOrWhiteSpace(action.Message)
-                        ? action.Message
-                        : $"Uninstall failed or was cancelled for {p.Name} (exit code {action.ExitCode})";
-                    await PromptLeftoverCleanupAsync(p, afterFailedUninstall: true);
-                    await LoadAsync();
-                    return;
+                    progressDialog.Owner = owner;
                 }
-
-                StatusText = action?.Message ?? $"Uninstaller finished: {p.Name}";
-
-                await PromptLeftoverCleanupAsync(p, afterFailedUninstall: false);
-                await LoadAsync();
+                progressDialog.ShowDialog();
+                StatusText = finalStatus;
             }
             finally
             {
@@ -2502,6 +2697,12 @@ namespace ToolkitGUI.ViewModels
 
             if (folders.Count == 0)
             {
+                if (!afterFailedUninstall)
+                {
+                    StatusText = $"Uninstaller finished for {p.Name}. If the entry still appears after refresh, click Refresh or use Force Remove.";
+                    return;
+                }
+
                 sb.AppendLine("• No safe leftover folders matched.");
                 MessageBox.Show(sb.ToString().Trim(), "Uninstall Manager — leftovers",
                     MessageBoxButton.OK, MessageBoxImage.Information);

@@ -16,6 +16,15 @@ The project mirrors the architecture of the proven MRI diagnostic platform while
 
 ## Session Update (2026-12-04)
 
+- **Uninstall Manager Progress Dialog & ARP Settle Polling (`Scripts\Workflows\UninstallManager.ps1`, `App\ToolkitGUI\Views\UninstallProgressDialog.xaml/.cs`, `App\ToolkitGUI\ViewModels\ManagerViewModels.cs`):**
+  - Added `Wait-UninstallArpKeyRemoval` / `-Action WaitArpRemoval` (up to 12s settle polling at 500ms intervals) so stub/child uninstallers finish removing their ARP key before leftover inspection runs.
+  - Wrapped `UninstallAsync` in a themed modal `UninstallProgressDialog` displaying live step-by-step progress (vendor uninstaller, background cleanup wait, leftover check, leftover folder removal, and list refresh), parsed clean error messages from JSON payloads instead of dumping raw JSON, and removed redundant `OK`-only leftover popups when no safe folders matched.
+  - **Verification:** `Scripts\Workflows\UninstallManager.ps1 -Action SelfTest` (**9/9** passing); `dotnet build "App\ToolkitGUI\ToolkitGUI.csproj"` (`0 Error(s)`).
+- **Ask Assistant Gemini Auto-Continuation & Token Limit Fix (`App\ToolkitGUI\Services\Assistant\GeminiCloudClient.cs`):**
+  - Raised `maxOutputTokens` from `800` to `4096` and `SharedHttp.Timeout` from `20s` to `45s` so Gemini thinking tokens do not truncate visible replies.
+  - Filtered `thought` parts, tracked `finishReason`, and added up to 2 automatic seamless continuations on `MAX_TOKENS` (with a clear fallback note if a reply still hits the length limit).
+  - **Verification:** `dotnet build "App\ToolkitGUI\ToolkitGUI.csproj"` (`0 Error(s)`).
+
 - **Global UI Visual Upgrade (`App\ToolkitGUI\App.xaml`, `Services\ThemeService.cs`, `MainWindow.xaml`, `Views\DashboardView.xaml/.cs`, `Views\SystemHealthView.xaml`):**
   - Elevated Dark Theme visual depth without moving any UI elements: deepened canvas (`#0D1118`), elevated cards (`#171F2B`) with `DropShadowEffect` and crisp steel-blue borders (`#2C3B50`), blue-gradient primary `ActionButtonStyle`, new `SecondaryButtonStyle` and `AssistantButtonStyle` for clear button hierarchy, rounded dark-slate `CheckBox` with vector checkmark, recessed focus-highlighted `TextBox`, and rounded `ProgressBar` with native `PART_GlowRect` indeterminate sweep animation.
   - Polished the shell telemetry bar (`EnvironmentMode` bordered pill and `SMART` status badge), `DashboardView` symptom chips and secondary work-order buttons, and `SystemHealthView` preset hierarchy.

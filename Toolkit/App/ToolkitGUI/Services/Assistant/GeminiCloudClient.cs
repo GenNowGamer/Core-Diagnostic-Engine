@@ -23,9 +23,11 @@ namespace ToolkitGUI.Services.Assistant
             "When CDE context or checked items are provided, respect CDE's safety verdicts (Essential, Caution, Suspicious, Already Disabled). " +
             "Never ask for or store personal client data.";
 
+        private const int MaxAutoContinuations = 2;
+
         private static readonly HttpClient SharedHttp = new()
         {
-            Timeout = TimeSpan.FromSeconds(20)
+            Timeout = TimeSpan.FromSeconds(45)
         };
 
         public static async Task<CloudAiResponse> GenerateAsync(
@@ -88,40 +90,100 @@ namespace ToolkitGUI.Services.Assistant
                 ["generationConfig"] = new JsonObject
                 {
                     ["temperature"] = 0.3,
-                    ["maxOutputTokens"] = 800
+                    ["maxOutputTokens"] = 4096
                 }
             };
 
+            var fullResponse = new StringBuilder();
+            string? lastFinishReason = null;
+
             try
             {
-                using var req = new HttpRequestMessage(HttpMethod.Post, url);
-                req.Headers.Add("x-goog-api-key", config.ApiKey.Trim());
-                req.Content = new StringContent(payload.ToJsonString(), Encoding.UTF8, "application/json");
-
-                using var resp = await SharedHttp.SendAsync(req, ct).ConfigureAwait(false);
-                var body = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
-
-                if (!resp.IsSuccessStatusCode)
+                for (int continuation = 0; continuation <= MaxAutoContinuations; continuation++)
                 {
-                    var apiMsg = TryExtractErrorMessage(body);
-                    var reason = string.IsNullOrWhiteSpace(apiMsg)
-                        ? $"HTTP {(int)resp.StatusCode} ({resp.ReasonPhrase})"
-                        : $"HTTP {(int)resp.StatusCode}: {apiMsg}";
-                    return new CloudAiResponse(false, string.Empty, reason);
+                    using var req = new HttpRequestMessage(HttpMethod.Post, url);
+                    req.Headers.Add("x-goog-api-key", config.ApiKey.Trim());
+                    req.Content = new StringContent(payload.ToJsonString(), Encoding.UTF8, "application/json");
+
+                    using var resp = await SharedHttp.SendAsync(req, ct).ConfigureAwait(false);
+                    var body = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+
+                    if (!resp.IsSuccessStatusCode)
+                    {
+                        if (fullResponse.Length > 0)
+                        {
+                            fullResponse.Append("\n\n(Response reached the maximum length limit — ask \"continue\" if you need the rest.)");
+                            return new CloudAiResponse(true, fullResponse.ToString().Trim(), null);
+                        }
+
+                        var apiMsg = TryExtractErrorMessage(body);
+                        var reason = string.IsNullOrWhiteSpace(apiMsg)
+                            ? $"HTTP {(int)resp.StatusCode} ({resp.ReasonPhrase})"
+                            : $"HTTP {(int)resp.StatusCode}: {apiMsg}";
+                        return new CloudAiResponse(false, string.Empty, reason);
+                    }
+
+                    var (chunkText, finishReason) = TryExtractCandidateResult(body);
+                    lastFinishReason = finishReason;
+
+                    if (string.IsNullOrWhiteSpace(chunkText))
+                    {
+                        if (fullResponse.Length > 0)
+                            break;
+                        return new CloudAiResponse(false, string.Empty, "Gemini returned an empty response.");
+                    }
+
+                    if (fullResponse.Length > 0)
+                        fullResponse.AppendLine();
+                    fullResponse.Append(chunkText.TrimEnd());
+
+                    if (!string.Equals(finishReason, "MAX_TOKENS", StringComparison.OrdinalIgnoreCase) ||
+                        continuation >= MaxAutoContinuations)
+                    {
+                        break;
+                    }
+
+                    contents.Add(new JsonObject
+                    {
+                        ["role"] = "model",
+                        ["parts"] = new JsonArray
+                        {
+                            new JsonObject { ["text"] = chunkText }
+                        }
+                    });
+                    contents.Add(new JsonObject
+                    {
+                        ["role"] = "user",
+                        ["parts"] = new JsonArray
+                        {
+                            new JsonObject { ["text"] = "Continue seamlessly from exactly where you left off without repeating anything." }
+                        }
+                    });
                 }
 
-                var text = TryExtractCandidateText(body);
-                if (string.IsNullOrWhiteSpace(text))
-                    return new CloudAiResponse(false, string.Empty, "Gemini returned an empty response.");
+                if (string.Equals(lastFinishReason, "MAX_TOKENS", StringComparison.OrdinalIgnoreCase))
+                {
+                    fullResponse.Append("\n\n(Response reached the maximum length limit — ask \"continue\" if you need the rest.)");
+                }
 
-                return new CloudAiResponse(true, text.Trim(), null);
+                return new CloudAiResponse(true, fullResponse.ToString().Trim(), null);
             }
             catch (OperationCanceledException)
             {
+                if (fullResponse.Length > 0)
+                {
+                    fullResponse.Append("\n\n(Response reached the maximum length limit — ask \"continue\" if you need the rest.)");
+                    return new CloudAiResponse(true, fullResponse.ToString().Trim(), null);
+                }
                 return new CloudAiResponse(false, string.Empty, "Request timed out or was cancelled.");
             }
             catch (Exception ex)
             {
+                if (fullResponse.Length > 0)
+                {
+                    fullResponse.Append("\n\n(Response reached the maximum length limit — ask \"continue\" if you need the rest.)");
+                    return new CloudAiResponse(true, fullResponse.ToString().Trim(), null);
+                }
                 return new CloudAiResponse(false, string.Empty, ex.Message);
             }
         }
@@ -136,22 +198,27 @@ namespace ToolkitGUI.Services.Assistant
                 ct: ct);
         }
 
-        private static string? TryExtractCandidateText(string json)
+        private static (string? Text, string? FinishReason) TryExtractCandidateResult(string json)
         {
             try
             {
                 var root = JsonNode.Parse(json) as JsonObject;
                 var candidates = root?["candidates"] as JsonArray;
                 if (candidates == null || candidates.Count == 0)
-                    return null;
+                    return (null, null);
 
-                var parts = candidates[0]?["content"]?["parts"] as JsonArray;
+                var first = candidates[0] as JsonObject;
+                var finishReason = first?["finishReason"]?.GetValue<string>();
+                var parts = first?["content"]?["parts"] as JsonArray;
                 if (parts == null || parts.Count == 0)
-                    return null;
+                    return (null, finishReason);
 
                 var sb = new StringBuilder();
                 foreach (var part in parts)
                 {
+                    if (part?["thought"]?.GetValue<bool>() == true)
+                        continue;
+
                     var t = part?["text"]?.GetValue<string>();
                     if (!string.IsNullOrWhiteSpace(t))
                     {
@@ -159,11 +226,11 @@ namespace ToolkitGUI.Services.Assistant
                         sb.Append(t);
                     }
                 }
-                return sb.ToString();
+                return (sb.ToString(), finishReason);
             }
             catch
             {
-                return null;
+                return (null, null);
             }
         }
 

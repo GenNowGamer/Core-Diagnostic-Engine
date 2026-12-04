@@ -9,12 +9,13 @@ param(
     [string]$Publisher = '',
     [string]$FolderPath = '',
     [string]$FolderPathsJson = '',
+    [int]$TimeoutSeconds = 12,
     [switch]$PreferQuiet,
     [switch]$RemoveInstallFolder,
     [switch]$ElevatedRelay
 )
 
-$ErrorActionPreference = if ($Action -eq 'List' -or $Action -eq 'InspectLeftovers') { 'SilentlyContinue' } else { 'Stop' }
+$ErrorActionPreference = if ($Action -eq 'List' -or $Action -eq 'InspectLeftovers' -or $Action -eq 'WaitArpRemoval') { 'SilentlyContinue' } else { 'Stop' }
 
 $Script:UninstallManagerScriptPath = $MyInvocation.MyCommand.Path
 $ScriptDir = Split-Path $Script:UninstallManagerScriptPath
@@ -470,6 +471,38 @@ function Get-UninstallLeftovers {
     }
 }
 
+function Wait-UninstallArpKeyRemoval {
+    param(
+        [string]$UninstallKey,
+        [int]$TimeoutSeconds = 12,
+        [int]$PollIntervalMs = 500
+    )
+
+    if ([string]::IsNullOrWhiteSpace($UninstallKey) -or
+        -not (Test-Path -LiteralPath $UninstallKey -ErrorAction SilentlyContinue)) {
+        return [PSCustomObject]@{
+            ArpKeyRemoved = $true
+            WaitedMs      = 0
+        }
+    }
+
+    if ($TimeoutSeconds -lt 0) { $TimeoutSeconds = 0 }
+    if ($PollIntervalMs -lt 50) { $PollIntervalMs = 50 }
+
+    $sw = [System.Diagnostics.Stopwatch]::StartNew()
+    $timeoutMs = $TimeoutSeconds * 1000
+    while ((Test-Path -LiteralPath $UninstallKey -ErrorAction SilentlyContinue) -and
+           $sw.ElapsedMilliseconds -lt $timeoutMs) {
+        Start-Sleep -Milliseconds $PollIntervalMs
+    }
+    $sw.Stop()
+
+    return [PSCustomObject]@{
+        ArpKeyRemoved = (-not (Test-Path -LiteralPath $UninstallKey -ErrorAction SilentlyContinue))
+        WaitedMs      = [int]$sw.ElapsedMilliseconds
+    }
+}
+
 function Remove-UninstallFolderSafe {
     param([string]$Path)
 
@@ -671,6 +704,13 @@ switch ($Action) {
         $report | ConvertTo-Json -Depth 4
     }
 
+    'WaitArpRemoval' {
+        $waitResult = Wait-UninstallArpKeyRemoval `
+            -UninstallKey $UninstallKey `
+            -TimeoutSeconds $TimeoutSeconds
+        $waitResult | ConvertTo-Json -Depth 3 -Compress
+    }
+
     'RemoveFolder' {
         $targets = [System.Collections.Generic.List[string]]::new()
         if (-not [string]::IsNullOrWhiteSpace($FolderPathsJson)) {
@@ -768,6 +808,11 @@ switch ($Action) {
         $parsed = Split-UninstallCommandLine -Command '"C:\Program Files\App\uninstall.exe" /S'
         Assert-True 'Parses quoted uninstall exe' ($parsed.Executable -eq 'C:\Program Files\App\uninstall.exe')
         Assert-True 'Parses uninstall args' ($parsed.Arguments.Trim() -eq '/S')
+
+        $waitMissing = Wait-UninstallArpKeyRemoval -UninstallKey 'HKCU:\Software\CDE_NonExistent_Test_Key_12345' -TimeoutSeconds 2
+        Assert-True 'Wait-UninstallArpKeyRemoval returns immediately for missing key' (
+            $waitMissing.ArpKeyRemoved -eq $true -and $waitMissing.WaitedMs -eq 0
+        )
 
         if ($failures.Count -gt 0) {
             Write-Error ("SelfTest failed: " + ($failures -join '; '))
