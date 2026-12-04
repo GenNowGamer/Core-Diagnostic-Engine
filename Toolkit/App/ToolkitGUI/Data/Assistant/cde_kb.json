@@ -62,7 +62,17 @@
     {
         "chapter":  "Getting Started",
         "heading":  "Built-in Ask Assistant",
-        "body":  "What this does: Provides an offline, deterministic side-drawer assistant inside CDE tools and workflows to answer questions about CDE features and analyze specific result rows without requiring an internet connection or AI model. 1. Click Ask Assistant in the header (or bottom action bar in File Manager) of any supported tool — including Startup Manager , Process Analyzer , Uninstall Manager , S.M.A.R.T. Analyzer , System Health Check , CST Scan Results , Malware Cleanup , OS Repair , Disk \u0026 Boot Repair , Hijack \u0026 Scam Repair , Fast Fixes , Backup \u0026 Imaging , Post-Op Cleanup , Diag \u0026 Repair , Tools Library , Temp File Cleaner , CHU Pre-Boot Results , Storage Recovery , and File Manager . 2. To ask about specific entries, check the ✓ box next to one or more result rows — the drawer header confirms Attached: N checked item(s) . 3. Type a question (or click a quick-prompt chip) to evaluate checked items, scan the current list (for example, asking for bloatware in Uninstall Manager, health concerns in System Health Check, or failed tests in CHU/Diag \u0026 Repair), or search this User Guide and the built-in Technician FAQ \u0026 Glossary."
+        "body":  "What this does: Provides a side-drawer assistant inside CDE tools and workflows. By default, it runs 100% offline using deterministic advisors and a bundled local semantic search index ( Semantic Search on live Windows, Keyword Mode fallback in WinPE). Optionally, you can connect a Google Gemini API key in Settings for free-form natural-language troubleshooting ( Cloud AI ) with automatic offline fallback. 1. Click Ask Assistant in the header (or bottom action bar in File Manager) of any supported view — including Dashboard , Startup Manager , Process Analyzer , Uninstall Manager , S.M.A.R.T. Analyzer , System Health Check , CST Scan Results , Malware Cleanup , OS Repair , Disk \u0026 Boot Repair , Hijack \u0026 Scam Repair , Fast Fixes , Backup \u0026 Imaging , Post-Op Cleanup , Diag \u0026 Repair , Tools Library , Temp File Cleaner , CHU Pre-Boot Results , Storage Recovery , and File Manager . 2. To focus on specific entries, check the ✓ box next to one or more result rows — the drawer header confirms Attached: N checked item(s) with a Clear link to uncheck them. 3. Type a question (or click a quick-prompt chip) to evaluate checked items, scan the current list (for example, asking for bloatware in Uninstall Manager, health concerns in System Health Check, or failed tests in CHU/Diag \u0026 Repair), or automatically search this User Guide and the built-in Technician FAQ \u0026 Glossary right from the Ask Assistant input box — there is no separate FAQ page to open; just type a term, error code, or \"What does ... mean?\" question (for example, \"What does LSP mean?\" , \"What is a parent uninstaller?\" , or \"DISM 0x800f081f\" )."
+    },
+    {
+        "chapter":  "Getting Started",
+        "heading":  "Active View \u0026 Cross-Tool Visibility (Cloud AI)",
+        "body":  "- Active View Visibility: When Cloud AI is enabled and no rows are checked, Ask Assistant automatically sees a compact summary of the current view\u0027s selected finding and flagged items (for example, Critical Events in System Health Check). - Cross-Tool Visibility: On the Dashboard (or when asking for an overall summary or another tool\u0027s results), Ask Assistant includes a compact summary of completed workflow results from the current session so you can ask \"Summarize everything CDE found on this PC and what I should fix first.\""
+    },
+    {
+        "chapter":  "Getting Started",
+        "heading":  "Privacy, Guardrails \u0026 Productivity",
+        "body":  "- Strictly read-only: Ask Assistant cannot execute commands, edit the registry, delete files, or trigger CDE actions. - Automatic PII scrubbing: Before any Cloud AI request leaves the PC, CDE redacts Windows user profile paths ( C:\\Users\\\u003cUSER \\... ), email addresses, IPv4 addresses, and Windows user/machine names. Work Order client fields (name, phone, notes) are never sent. - Automatic offline fallback: If the PC is offline, in WinPE without network, or the API key fails, Ask Assistant falls back to the offline engine and updates the header badge to Offline Fallback . - Productivity shortcuts: Click Add to Work Order on any card or Cloud AI response (when a Work Order is active) to append it to Technician Notes, or Copy to copy it to the clipboard. Use Up/Down arrows to navigate type-ahead suggestions or recall previous questions, Tab/Enter to accept, and Esc to close."
     },
     {
         "chapter":  "Recommended Workflow",
@@ -417,7 +427,7 @@
     {
         "chapter":  "Maintenance Utilities",
         "heading":  "Uninstall Manager",
-        "body":  "What this does: Lists installed programs from registry uninstall keys. Run a preferred uninstaller or force-remove broken ARP entries. Uninstall: Prefers QuietUninstallString when present; otherwise normalizes MSI product codes to msiexec /x {GUID} /qn ; otherwise runs UninstallString . After the uninstaller exits, CDE checks whether the ARP key and install folder remain and can offer safe leftover-folder cleanup (Program Files / ProgramData only). Force Remove: Deletes the uninstall registry (ARP) key so the entry disappears from Programs and Features. Optionally deletes the recorded install folder, then offers a confirmed leftover-folder scan. This is not a full product wipe by itself — use it for broken or spoofed entries when no real uninstaller exists."
+        "body":  "What this does: Lists installed programs from registry uninstall keys. Run a preferred uninstaller or force-remove broken ARP entries. Uninstall: Prefers QuietUninstallString when present; otherwise normalizes MSI product codes to msiexec /x {GUID} /qn ; otherwise runs UninstallString . After the uninstaller exits, CDE checks whether the ARP key and install folder remain and can offer safe leftover-folder cleanup (Program Files / ProgramData only). Force Remove: Deletes the uninstall registry (ARP) key so the entry disappears from Programs and Features. Optionally deletes the recorded install folder, then offers a confirmed leftover-folder scan. This is not a full product wipe by itself — use it for broken or spoofed entries when no real uninstaller exists. Why is Uninstall greyed out ( ? badge)? A greyed-out Uninstall button with a ? corner badge means the entry has no UninstallString or QuietUninstallString registered — it does not mean Windows requires the app. It is either a suite sub-component managed by a parent installer (such as NVIDIA CUDA, Visual Studio, or Adobe modules — uninstall the main suite entry instead) or an orphaned ARP entry that can be cleared with Force Remove ."
     },
     {
         "chapter":  "Tools Library Settings",
@@ -458,6 +468,11 @@
         "chapter":  "Tools Library Settings",
         "heading":  "Diagnostic logs",
         "body":  "Clear Test \u0026 Scan Logs removes: - EFI\\CoreDiag\\Logs — CHU UEFI logs - EFI\\CoreDiag\\Results — CHU JSON results - Logs\\ — operator PDF deliverables - CDE\\Runtime\\Data\\ — internal workflow/scan/CST JSON and PowerShell session logs Work order case JSON under CDE\\Runtime\\WorkOrders\\ is not removed here. Use Dashboard → Recent work orders → Clear Recent to delete saved case records (closed-case PDFs in WorkOrders\\ are kept). Confirm before deleting — this cannot be undone."
+    },
+    {
+        "chapter":  "Tools Library Settings",
+        "heading":  "Ask Assistant — Cloud AI (Optional)",
+        "body":  "- Enable Cloud AI (Gemini) in Ask Assistant: Off by default. Turn this on if you want free-form natural-language answers in Ask Assistant when online. - Model: Choose gemini-flash-latest (recommended default for nuanced troubleshooting) or gemini-2.5-flash-lite (fastest/lowest cost) . - Gemini API Key: Paste your Google AI Studio API key (Paid Tier recommended so prompts are not used for model training) and click Save Cloud AI Settings , then Test Connection . - Portable \u0026 private storage: The key is stored locally in Config\\assistant cloud.json on your toolkit media (excluded from Git, ISOs, GitHub Releases, and Field Feedback exports). Deleting that file or clearing the key safely returns Ask Assistant to offline mode."
     },
     {
         "chapter":  "Tools Library Settings",
@@ -582,7 +597,7 @@
     {
         "chapter":  "UI Controls \u0026 Actions",
         "heading":  "Settings — Buttons \u0026 Controls",
-        "body":  "Controls and actions available in Settings: Unmount OS; Reboot Windows; Clear Test \u0026 Scan Logs; Open User Guide."
+        "body":  "Controls and actions available in Settings: Unmount OS; Reboot Windows; Clear Test \u0026 Scan Logs; Save Cloud AI Settings; Test Connection; Open User Guide; Enable Cloud AI (Gemini) in Ask Assistant."
     },
     {
         "chapter":  "UI Controls \u0026 Actions",
@@ -617,7 +632,7 @@
     {
         "chapter":  "UI Controls \u0026 Actions",
         "heading":  "Uninstall Manager — Buttons \u0026 Controls",
-        "body":  "Controls and actions available in Uninstall Manager: 💬  Ask Assistant; ↻  Refresh; Uninstall (Runs QuietUninstallString when available, otherwise quiet MSI (msiexec /qn), otherwise UninstallString. Then checks for leftovers.); Force Remove (Removes the ARP uninstall registry key. Optionally delete the install folder, then review leftover folder matches. Not a full product wipe by itself.)."
+        "body":  "Controls and actions available in Uninstall Manager: 💬  Ask Assistant; ↻  Refresh; Uninstall; Force Remove (Removes the ARP uninstall registry key. Optionally delete the install folder, then review leftover folder matches. Not a full product wipe by itself.)."
     },
     {
         "chapter":  "Hardware Test Catalog (CHU)",
