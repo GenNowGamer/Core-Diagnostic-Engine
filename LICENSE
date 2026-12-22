@@ -1,0 +1,79 @@
+CORE DIAGNOSTIC ENGINE (CDE) - END USER LICENSE AGREEMENT (EULA)
+EULA Version: 1.0
+Effective Date: 2026-12-10
+
+Copyright (c) 2026 GenNowGamer. All Rights Reserved.
+
+IMPORTANT - READ CAREFULLY BEFORE USING THIS SOFTWARE:
+This End User License Agreement ("EULA") is a legal agreement between you
+(either an individual or a single entity, "You" or "User") and GenNowGamer
+("Licensor") for the Core Diagnostic Engine (CDE) software suite, including
+CDE.exe, CDE-Manager.exe, compiled binaries, scripts, UEFI modules,
+documentation, and associated media ("Software").
+
+BY DOWNLOADING, EXTRACTING, INSTALLING, COPYING, OR RUNNING THE SOFTWARE,
+YOU AGREE TO BE BOUND BY THE TERMS OF THIS EULA. IF YOU DO NOT AGREE TO
+THESE TERMS, DO NOT DOWNLOAD, INSTALL, OR USE THE SOFTWARE.
+
+1. GRANT OF LICENSE
+Subject to your compliance with all terms of this EULA, Licensor grants You
+a free, non-exclusive, non-transferable, revocable, limited license to
+download, extract, install, and run compiled releases of the Software solely
+for personal or internal IT/technician diagnostic, repair, and recovery use.
+
+2. RESTRICTIONS
+Except as expressly permitted in this EULA, You may NOT:
+  (a) Redistribute, mirror, re-upload, host, or publicly share copies of
+      the Software or its compiled packages without prior written permission
+      from Licensor;
+  (b) Sell, rent, lease, sublicense, monetize, or bundle the Software into
+      any paid product, commercial service offering, or hardware appliance
+      without a separate written commercial agreement from Licensor;
+  (c) Reverse engineer, decompile, disassemble, decrypt, or otherwise
+      attempt to derive the source code, underlying algorithms, or internal
+      structures of any compiled binary in the Software, except to the
+      extent expressly permitted by applicable law;
+  (d) Remove, obscure, alter, or falsify any copyright notices, branding,
+      digital signatures, EULA prompts, or attribution, or claim authorship
+      or ownership of the Software or any derivative work.
+
+3. INTELLECTUAL PROPERTY
+The Software is licensed, not sold. All rights, title, and interest in and
+to the Software (including all copyrights, trade secrets, branding, and
+intellectual property rights) remain exclusively with GenNowGamer.
+
+4. THIRD-PARTY COMPONENTS
+Third-party utilities, open-source libraries, and boot components bundled
+with or referenced by the Software are subject to their own respective
+licenses, as detailed in THIRD_PARTY_NOTICES.md and
+Toolkit/Tools/PLACEHOLDER_ACQUISITION.md. Microsoft Windows ADK / WinPE
+binaries and PassMark MemTest86 vendor packages are intentionally not
+distributed with the Software and must be obtained directly from their
+respective vendors.
+
+5. DISCLAIMER OF WARRANTY ("AS IS")
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE, AND NON-INFRINGEMENT. THE SOFTWARE
+INCLUDES LOW-LEVEL SYSTEM REPAIR, DISK PARTITIONING, USB FORMATTING, AND
+WINPE SERVICING TOOLS THAT CARRY INHERENT RISK OF DATA LOSS. YOU ASSUME
+FULL RESPONSIBILITY FOR BACKING UP DATA AND USING THE SOFTWARE AT YOUR OWN
+RISK.
+
+6. LIMITATION OF LIABILITY
+IN NO EVENT SHALL LICENSOR BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, WITHOUT LIMITATION,
+LOSS OF DATA, HARDWARE DAMAGE, BUSINESS INTERRUPTION, OR LOSS OF PROFITS)
+ARISING IN ANY WAY OUT OF THE USE OR INABILITY TO USE THE SOFTWARE, EVEN IF
+ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+7. TERMINATION
+This EULA is effective until terminated. Your rights under this EULA will
+terminate automatically without notice if You fail to comply with any term
+herein. Upon termination, You must immediately cease all use of the Software
+and destroy all copies in your possession or control.
+
+8. GENERAL
+If any provision of this EULA is held unenforceable, the remaining
+provisions will remain in full force and effect. This EULA constitutes the
+entire agreement between You and Licensor regarding the Software.
